@@ -7,9 +7,11 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || !process.env.DATABASE_URL) return;
 
   try {
-    const { listBooks } = await import("@/lib/books");
+    const { backfillCoverRatios, listBooks } = await import("@/lib/books");
     await listBooks();
     console.log("[startup] database ready, catalogue loaded");
+    const measured = await backfillCoverRatios();
+    if (measured) console.log(`[startup] measured ${measured} book cover(s)`);
   } catch (error) {
     // Never stop the site from starting; requests will retry the connection themselves.
     console.warn("[startup] warm-up skipped:", (error as Error).message);

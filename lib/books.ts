@@ -18,6 +18,8 @@ export type Book = {
   compareAtNaira: number | null;
   pages: number | null;
   hasCover: boolean;
+  /** Width ÷ height of the cover image (null if unknown). Portrait covers are about 0.67–0.8. */
+  coverRatio: number | null;
   hasSample: boolean;
   samplePages: number | null;
   published: boolean;
@@ -52,7 +54,7 @@ export type BookInput = Pick<
 
 export type BookFiles = {
   pdf?: Buffer;
-  cover?: { data: Buffer; type: "image/png" | "image/jpeg" | "image/webp" };
+  cover?: { data: Buffer; type: "image/png" | "image/jpeg" | "image/webp"; ratio: number };
 };
 
 type BookRow = {
@@ -67,6 +69,7 @@ type BookRow = {
   compare_at_naira: number | null;
   pages: number | null;
   has_cover: boolean;
+  cover_ratio: number | null;
   has_sample: boolean;
   sample_pages: number | null;
   published: boolean;
@@ -86,6 +89,7 @@ type BookRow = {
 const SELECT_BOOK = `
   SELECT b.*,
     EXISTS (SELECT 1 FROM book_files f WHERE f.book_id = b.id AND f.cover IS NOT NULL) AS has_cover,
+    (SELECT f.cover_ratio FROM book_files f WHERE f.book_id = b.id) AS cover_ratio,
     EXISTS (SELECT 1 FROM book_files f WHERE f.book_id = b.id AND f.sample IS NOT NULL) AS has_sample,
     a.slug AS author_slug,
     (b.author_id IS NULL OR a.status = 'approved') AS owner_active,
@@ -108,6 +112,7 @@ function toBook(row: BookRow): Book {
     compareAtNaira: row.compare_at_naira,
     pages: row.pages,
     hasCover: row.has_cover,
+    coverRatio: row.cover_ratio,
     hasSample: row.has_sample,
     samplePages: row.sample_pages,
     published: row.published,
@@ -238,13 +243,14 @@ type Client = { query: (text: string, params: unknown[]) => Promise<unknown> };
 async function saveFiles(client: Client, id: string, files: BookFiles, sample: Buffer | null | undefined): Promise<void> {
   if (!files.pdf && !files.cover && sample === undefined) return;
   await client.query(
-    `INSERT INTO book_files (book_id, pdf, cover, cover_type, sample) VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO book_files (book_id, pdf, cover, cover_type, sample, cover_ratio) VALUES ($1, $2, $3, $4, $5, $7)
      ON CONFLICT (book_id) DO UPDATE SET
-       pdf        = COALESCE(EXCLUDED.pdf, book_files.pdf),
-       cover      = COALESCE(EXCLUDED.cover, book_files.cover),
-       cover_type = COALESCE(EXCLUDED.cover_type, book_files.cover_type),
+       pdf         = COALESCE(EXCLUDED.pdf, book_files.pdf),
+       cover       = COALESCE(EXCLUDED.cover, book_files.cover),
+       cover_type  = COALESCE(EXCLUDED.cover_type, book_files.cover_type),
+       cover_ratio = COALESCE(EXCLUDED.cover_ratio, book_files.cover_ratio),
        sample     = CASE WHEN $6 THEN EXCLUDED.sample ELSE book_files.sample END`,
-    [id, files.pdf ?? null, files.cover?.data ?? null, files.cover?.type ?? null, sample ?? null, sample !== undefined],
+    [id, files.pdf ?? null, files.cover?.data ?? null, files.cover?.type ?? null, sample ?? null, sample !== undefined, files.cover?.ratio ?? null],
   );
 }
 
@@ -378,4 +384,28 @@ export async function deleteBook(id: string): Promise<{ deleted: boolean; sales:
   });
   await loadCatalogue();
   return sales === null ? { deleted: false, sales: 0 } : { deleted: true, sales };
+}
+
+/**
+ * Covers saved before cover_ratio existed: measure them once (at startup), so wide images get the
+ * designed frame instead of being cropped. Cheap after the first run — it only reads unmeasured rows.
+ */
+export async function backfillCoverRatios(): Promise<number> {
+  const { rows } = await query<{ book_id: string; cover: Buffer }>(
+    "SELECT book_id, cover FROM book_files WHERE cover IS NOT NULL AND cover_ratio IS NULL",
+  );
+  if (!rows.length) return 0;
+  const sharp = (await import("sharp")).default;
+  for (const row of rows) {
+    try {
+      const meta = await sharp(row.cover).metadata();
+      if (meta.width && meta.height) {
+        await query("UPDATE book_files SET cover_ratio = $2 WHERE book_id = $1", [row.book_id, meta.width / meta.height]);
+      }
+    } catch {
+      // unreadable image: leave it unmeasured; it is shown with the designed frame
+    }
+  }
+  await loadCatalogue();
+  return rows.length;
 }

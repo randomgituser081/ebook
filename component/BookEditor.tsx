@@ -78,7 +78,7 @@ export function BookEditor({
   };
 
   const busy = progress !== null;
-  const previewBook = { id: book?.id ?? "new", title: title || "Your title", author: mode === "author" ? penName : book?.author ?? "", hasCover: Boolean(book?.hasCover) && !cover, updatedAt: book?.updatedAt ?? 0 };
+  const previewBook = { id: book?.id ?? "new", title: title || "Your title", author: mode === "author" ? penName : book?.author ?? "", hasCover: Boolean(book?.hasCover) && !cover, coverRatio: book?.coverRatio ?? null, updatedAt: book?.updatedAt ?? 0 };
 
   return (
     <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_300px]">

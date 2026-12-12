@@ -31,6 +31,7 @@ import { getMyReview, listReviews, listWishlist } from "@/lib/reading";
 import { ReviewButton, WishlistButton } from "@/component/ReaderActions";
 import { Stars } from "@/component/Stars";
 import { formatNaira } from "@/lib/format";
+import { ArchLines, Wave } from "@/component/store/Shapes";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +99,8 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
   const moreByAuthor = siblings.filter((b) => b.id !== book.id && (book.authorId ? b.authorId === book.authorId : !b.authorId)).slice(0, 3);
   const authorHref = book.authorSlug ? `/authors/${book.authorSlug}` : null;
 
+  // Wavy edges only make sense when a light section sits between the dark hero and the dark checkout.
+  const lightBetween = book.highlights.length > 0 || paragraphs.length > 0;
   return (
     <div className="bg-[color:var(--surface)] text-gray-900">
       <ScrollProgress />
@@ -122,7 +125,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
             </Rise>
             <TextReveal
               text={book.title}
-              className="mt-5 text-[2.5rem] font-black leading-[1.03] tracking-tight text-white sm:text-6xl lg:text-7xl"
+              className="mt-5 font-display text-[2.7rem] font-semibold leading-[0.98] tracking-tight text-white sm:text-6xl lg:text-[5.2rem]"
               delay={0.1}
             />
             {book.subtitle && (
@@ -209,10 +212,18 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
             </Rise>
           </div>
 
-          <div className="order-1 mx-auto w-[58%] max-w-[360px] sm:w-[42%] lg:order-2 lg:w-full">
-            <TiltBook book={book} thickness={32} coverWidth={720} />
+          <div className="relative order-1 mx-auto w-[80%] max-w-[440px] sm:w-[56%] lg:order-2 lg:w-full">
+            {/* the book stands in a glowing arch, like on the home page */}
+            <div className="blob-morph glow-pulse absolute inset-[8%] -z-10 bg-gradient-to-br from-brand-magenta/50 via-brand/30 to-academy-discount/25 blur-2xl" />
+            <div className="absolute inset-x-[6%] -top-[4%] bottom-[-6%] overflow-hidden rounded-t-full bg-gradient-to-b from-white/[0.12] via-white/[0.04] to-transparent ring-1 ring-white/15 [mask-image:linear-gradient(to_bottom,black_55%,transparent_98%)]">
+              <ArchLines color="rgba(255,255,255,0.1)" />
+            </div>
+            <div className="relative px-[17%] pt-[10%]">
+              <TiltBook book={book} thickness={32} coverWidth={720} />
+            </div>
           </div>
         </div>
+        {lightBetween && <Wave fill={book.highlights.length ? "var(--surface)" : "#ffffff"} className="absolute inset-x-0 bottom-[-1px]" />}
       </section>
 
       {/* ---------- Highlights ---------- */}
@@ -220,7 +231,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
         <section id="inside" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-20 sm:px-6 sm:py-28">
           <Reveal className="max-w-2xl">
             <p className="text-sm font-bold uppercase tracking-[0.25em] text-brand">Inside the book</p>
-            <h2 className="mt-3 text-3xl font-black text-heading-deep sm:text-5xl">What you&apos;ll get</h2>
+            <h2 className="mt-3 font-display text-4xl font-semibold leading-[1.02] tracking-tight text-heading-deep sm:text-6xl">What you&apos;ll get</h2>
           </Reveal>
           <Stagger className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" gap={0.07}>
             {book.highlights.map((item, i) => (
@@ -283,12 +294,13 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
       )}
 
       {/* ---------- Checkout ---------- */}
+      {lightBetween && <Wave fill="#1c0b16" className={`-mb-px ${paragraphs.length ? "bg-white" : ""}`} />}
       <section id="buy" className="grain relative isolate scroll-mt-20 overflow-hidden bg-[#1c0b16] py-20 sm:py-28">
         <div className="animate-orb-b absolute -left-24 top-1/3 -z-10 h-[28rem] w-[28rem] rounded-full bg-brand-magenta/30 blur-[110px]" />
         <div className="mx-auto grid max-w-5xl items-start gap-10 px-5 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
           <Reveal>
             <p className="text-sm font-bold uppercase tracking-[0.25em] text-academy-discount">Checkout</p>
-            <h2 className="mt-3 text-3xl font-black text-white sm:text-5xl">Get your copy today</h2>
+            <h2 className="mt-3 font-display text-4xl font-semibold leading-[1.02] tracking-tight text-white sm:text-6xl">Get your copy today</h2>
             <div className="mt-8 flex items-center gap-5 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur">
               <div className="book3d-scene w-16 shrink-0">
                 <Book3D book={book} thickness={10} coverWidth={160} style={{ transform: "rotateY(-24deg)" }} />
@@ -344,6 +356,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
           </Reveal>
         </div>
       </section>
+      <Wave fill="#1c0b16" flip className="-mt-px" />
 
       {/* ---------- Author ---------- */}
       {authorProfile && authorProfile.bio && (
@@ -373,7 +386,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
         <Reveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.25em] text-brand">Reviews</p>
-            <h2 className="mt-3 text-3xl font-black text-heading-deep sm:text-5xl">What readers say</h2>
+            <h2 className="mt-3 font-display text-4xl font-semibold leading-[1.02] tracking-tight text-heading-deep sm:text-6xl">What readers say</h2>
           </div>
           {book.ratingCount > 0 && (
             <div className="flex items-center gap-3">
@@ -408,7 +421,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
 
       {moreByAuthor.length > 0 && (
         <section className="mx-auto max-w-6xl px-5 pt-20 sm:px-6 sm:pt-28">
-          <h2 className="text-2xl font-black text-heading-deep sm:text-3xl">More from {book.author || "Maekandex"}</h2>
+          <h2 className="font-display text-3xl font-semibold text-heading-deep sm:text-4xl">More from {book.author || "Maekandex"}</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             {moreByAuthor.map((b) => (
               <Link key={b.id} href={`/books/${b.slug}`} className="flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:ring-brand/30">
@@ -429,7 +442,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
       <section className="mx-auto max-w-3xl px-5 py-20 sm:px-6 sm:py-28">
         <Reveal className="text-center">
           <p className="text-sm font-bold uppercase tracking-[0.25em] text-brand">Questions</p>
-          <h2 className="mt-3 text-3xl font-black text-heading-deep sm:text-5xl">Good to know</h2>
+          <h2 className="mt-3 font-display text-4xl font-semibold leading-[1.02] tracking-tight text-heading-deep sm:text-6xl">Good to know</h2>
         </Reveal>
         <Stagger className="mt-10 space-y-3" gap={0.06}>
           {FAQS.map((faq) => (

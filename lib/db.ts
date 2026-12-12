@@ -219,6 +219,12 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
       CREATE TABLE app_state (key text PRIMARY KEY, value text NOT NULL);
     `,
   },
+  {
+    // Width ÷ height of the stored cover, so wide or square images get a designed cover around
+    // them instead of being cropped to an empty strip. Filled in on save (and once at startup).
+    id: "005_cover_ratio",
+    sql: "ALTER TABLE book_files ADD COLUMN IF NOT EXISTS cover_ratio real",
+  },
 ];
 
 function createPool(): Pool {

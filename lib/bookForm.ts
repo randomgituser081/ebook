@@ -78,8 +78,8 @@ export async function parseBookForm(form: FormData, opts: { pdfRequired: boolean
         .rotate()
         .resize({ width: 960, height: 1280, fit: "inside", withoutEnlargement: true })
         .webp({ quality: 82 })
-        .toBuffer();
-      files.cover = { data, type: "image/webp" };
+        .toBuffer({ resolveWithObject: true });
+      files.cover = { data: data.data, type: "image/webp", ratio: data.info.width / data.info.height };
     } catch {
       return { ok: false, error: "That image could not be read. Try a different PNG, JPG or WEBP file." };
     }

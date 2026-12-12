@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Lato } from "next/font/google";
+import { Fraunces, Lato } from "next/font/google";
 
 import "./globals.css";
 
@@ -7,6 +7,15 @@ const lato = Lato({
   subsets: ["latin"],
   weight: ["400", "700", "900"],
   display: "swap",
+});
+
+// Editorial serif for display type (headlines, book titles) — gives the store a bookish voice.
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  axes: ["SOFT", "opsz"],
+  display: "swap",
+  variable: "--font-fraunces",
 });
 
 export const viewport: Viewport = {
@@ -34,7 +43,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="scroll-smooth antialiased" suppressHydrationWarning>
+    <html lang="en" className={`scroll-smooth antialiased ${fraunces.variable}`} suppressHydrationWarning>
       <body className={`${lato.className} min-h-screen bg-white text-gray-900 selection:bg-[#A14F5B] selection:text-white`}>
         <noscript>
           {/* Without JS, scroll-reveal content would stay hidden — show it. */}

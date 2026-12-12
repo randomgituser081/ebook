@@ -26,6 +26,7 @@
   --color-surface: var(--surface);
   --color-academy-discount: var(--academy-discount);
   --color-academy-discount-fg: var(--academy-discount-fg);
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
 }
 
 ::selection {
@@ -565,4 +566,71 @@ html {
 }
 @media (prefers-reduced-motion: reduce) {
   .dash-in { animation: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   Storefront shapes & loops — organic, slightly irregular, always alive.
+--------------------------------------------------------------------------- */
+@keyframes blob-morph {
+  0%, 100% { border-radius: 58% 42% 63% 37% / 45% 55% 45% 55%; }
+  33% { border-radius: 40% 60% 38% 62% / 60% 38% 62% 40%; }
+  66% { border-radius: 63% 37% 52% 48% / 38% 62% 40% 60%; }
+}
+/* the resting shape is already organic, so reduced-motion users still get a blob, not a box */
+.blob-morph { border-radius: 58% 42% 63% 37% / 45% 55% 45% 55%; animation: blob-morph 14s ease-in-out infinite; }
+.blob-morph--fast { animation-duration: 9s; }
+
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+.spin-slow { animation: spin-slow 22s linear infinite; }
+
+@keyframes float-tilt-a {
+  0%, 100% { transform: translateY(0) rotate(var(--tilt, -6deg)); }
+  50% { transform: translateY(-12px) rotate(calc(var(--tilt, -6deg) + 2deg)); }
+}
+@keyframes float-tilt-b {
+  0%, 100% { transform: translateY(0) rotate(var(--tilt, 5deg)); }
+  50% { transform: translateY(10px) rotate(calc(var(--tilt, 5deg) - 2deg)); }
+}
+.float-a { animation: float-tilt-a 7s ease-in-out infinite; }
+.float-b { animation: float-tilt-b 8s ease-in-out infinite; }
+
+@keyframes text-shimmer { to { background-position: 200% center; } }
+.text-shimmer {
+  background: linear-gradient(100deg, #e8a33d 0%, #fff1d6 25%, #e8a33d 50%, #d97fb8 75%, #e8a33d 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: text-shimmer 6s linear infinite;
+}
+
+@keyframes squiggle-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.squiggle path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: squiggle-draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) both;
+  animation-delay: calc(0.9s + var(--splash-offset, 0s));
+}
+
+@keyframes marquee-reverse { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+.animate-marquee-reverse { animation: marquee-reverse 36s linear infinite; }
+
+@keyframes dash-march { to { stroke-dashoffset: -40; } }
+.dash-march { animation: dash-march 2.4s linear infinite; }
+
+.outline-num {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(91, 42, 74, 0.22);
+}
+
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.06); }
+}
+.glow-pulse { animation: glow-pulse 6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .blob-morph, .spin-slow, .float-a, .float-b, .text-shimmer, .dash-march, .glow-pulse,
+  .animate-marquee-reverse { animation: none; }
+  .squiggle path { animation-duration: 0.01s; animation-delay: 0s; }
 }

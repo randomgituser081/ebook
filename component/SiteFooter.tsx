@@ -1,9 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Wave } from "@/component/store/Shapes";
 import { CreditCard, Landmark, Library, Mail, PenLine, Shield, Smartphone } from "lucide-react";
 
 export function SiteFooter() {
   return (
+    <>
+    <Wave fill="#160810" className="-mb-px" />
     <footer className="relative overflow-hidden bg-[#160810] text-white/70">
       <div className="mx-auto max-w-6xl px-5 py-14 sm:px-6">
         <div className="flex flex-col gap-10 md:flex-row md:items-start md:justify-between">
@@ -68,5 +71,6 @@ export function SiteFooter() {
         </div>
       </div>
     </footer>
+    </>
   );
 }
