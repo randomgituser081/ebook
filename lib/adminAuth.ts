@@ -1,5 +1,6 @@
-// Server-only admin auth: one shared password (ADMIN_PASSWORD) and a signed,
-// httpOnly session cookie. No user table — deliberately simple.
+// Server-only admin auth. Admins normally sign in like everyone else (emailed code) and are
+// recognised by ADMIN_EMAILS or users.is_admin. The shared ADMIN_PASSWORD stays as a
+// break-glass login (signed httpOnly cookie) for when email isn't working.
 import { createHash, createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 
@@ -35,8 +36,23 @@ function tokenValid(token: string | undefined): boolean {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-export async function isAdmin(): Promise<boolean> {
+/** True for the break-glass password login only. */
+export async function isPasswordAdmin(): Promise<boolean> {
   return tokenValid((await cookies()).get(ADMIN_COOKIE)?.value);
+}
+
+/** Signed in with an admin account (ADMIN_EMAILS / is_admin), or with the admin password. */
+export async function isAdmin(): Promise<boolean> {
+  if (await isPasswordAdmin()) return true;
+  const { getViewer } = await import("@/lib/auth");
+  return Boolean((await getViewer())?.isAdmin);
+}
+
+/** Who did an admin action, for the record. */
+export async function adminActor(): Promise<string> {
+  const { getViewer } = await import("@/lib/auth");
+  const viewer = await getViewer();
+  return viewer?.isAdmin ? viewer.email : "admin (password)";
 }
 
 // Throttle password guessing per IP (in-memory is enough for a single instance).

@@ -1,6 +1,7 @@
 // Server-only: validates the multipart form posted by the admin "add / edit book" page.
 import sharp from "sharp";
 import type { BookFiles, BookInput } from "@/lib/books";
+import { CATEGORIES } from "@/lib/categories";
 
 const MAX_PDF_BYTES = (Number(process.env.MAX_PDF_MB) || 100) * 1024 * 1024;
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
@@ -38,8 +39,16 @@ export async function parseBookForm(form: FormData, opts: { pdfRequired: boolean
 
   const compareAtNaira = optionalInt(text(form, "compareAtNaira"));
   const pages = optionalInt(text(form, "pages"));
-  if (compareAtNaira === "invalid" || pages === "invalid") {
-    return { ok: false, error: "Original price and pages must be whole numbers." };
+  const samplePages = optionalInt(text(form, "samplePages"));
+  if (compareAtNaira === "invalid" || pages === "invalid" || samplePages === "invalid") {
+    return { ok: false, error: "Original price, pages and sample pages must be whole numbers." };
+  }
+  if (samplePages !== null && samplePages > 40) {
+    return { ok: false, error: "A free sample can be at most 40 pages." };
+  }
+  const category = text(form, "category");
+  if (category && !(CATEGORIES as readonly string[]).includes(category)) {
+    return { ok: false, error: "Please choose a category from the list." };
   }
   if (compareAtNaira !== null && compareAtNaira <= priceNaira) {
     return { ok: false, error: "Original price must be higher than the selling price (or left empty)." };
@@ -89,6 +98,8 @@ export async function parseBookForm(form: FormData, opts: { pdfRequired: boolean
       compareAtNaira,
       pages,
       published: form.get("published") === "on",
+      category,
+      samplePages,
     },
   };
 }

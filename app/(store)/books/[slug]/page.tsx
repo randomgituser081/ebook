@@ -6,9 +6,9 @@ import {
   ArrowRight,
   BadgeCheck,
   BookOpen,
-  Download,
+  Eye,
   FileText,
-  Mail,
+  Library,
   ShieldCheck,
   Smartphone,
   User,
@@ -23,35 +23,46 @@ import { ShareBook } from "@/component/ShareBook";
 import { SiteHeader } from "@/component/SiteHeader";
 import { MobileBuyBar } from "@/component/store/MobileBuyBar";
 import { TiltBook } from "@/component/TiltBook";
-import { getBookBySlug, type Book } from "@/lib/books";
+import { getBookBySlug, isOnSale, listBooks, type Book } from "@/lib/books";
+import { getViewer } from "@/lib/auth";
+import { getAuthorProfile } from "@/lib/authors";
+import { ownsBook } from "@/lib/orders";
+import { getMyReview, listReviews, listWishlist } from "@/lib/reading";
+import { ReviewButton, WishlistButton } from "@/component/ReaderActions";
+import { Stars } from "@/component/Stars";
 import { formatNaira } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 const FAQS = [
   {
-    question: "How do I get the book after paying?",
+    question: "How do I read the book after paying?",
     answer:
-      "As soon as Nomba confirms your payment you're taken to a download page, and we also email the download link to the address you entered at checkout. Check your spam folder if it doesn't show up.",
+      "As soon as Nomba confirms your payment, the book is added to your library and opens in our reader. Sign in with the same email on any phone, tablet or computer to keep reading — we remember your page.",
   },
   {
     question: "What payment methods can I use?",
     answer: "Checkout is handled by Nomba, so you can pay with your debit card, bank transfer or USSD. Prices are in Naira.",
   },
   {
-    question: "Can I read it on my phone?",
-    answer: "Yes. The book is a PDF that opens on any phone, tablet or computer.",
+    question: "Can I download or print the book?",
+    answer:
+      "Books are read online in the Maekandex reader, which protects the author's work. You can read them any time, on any device, for as long as you like — just sign in.",
   },
   {
-    question: "I paid but didn't get my download. What now?",
+    question: "Can I try before I buy?",
+    answer: "Most books have a free sample. Tap “Read a free sample” to read the first pages in the reader.",
+  },
+  {
+    question: "I paid but the book isn't in my library. What now?",
     answer:
-      "Transfers can take a few minutes to confirm. Keep the download page open and it will update automatically. If it still doesn't arrive, contact us with your payment reference and we'll sort it out.",
+      "Transfers can take a few minutes to confirm — we keep checking automatically and email you when it's ready. Make sure you're signed in with the email you paid with. Still stuck? Contact us with your payment reference.",
   },
 ];
 
 async function publishedBook(slug: string): Promise<Book | undefined> {
   const book = await getBookBySlug(slug);
-  return book?.published ? book : undefined;
+  return book && isOnSale(book) ? book : undefined;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -74,6 +85,18 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
 
   const paragraphs = book.description.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   const discount = discountOf(book);
+  const viewer = await getViewer();
+  const [owned, reviews, myReview, wishlist, authorProfile, siblings] = await Promise.all([
+    viewer ? ownsBook(viewer.id, viewer.email, book.id) : false,
+    listReviews(book.id),
+    viewer ? getMyReview(viewer.id, book.id) : null,
+    viewer ? listWishlist(viewer.id) : ([] as string[]),
+    book.authorId ? getAuthorProfile(book.authorId) : null,
+    listBooks({ publishedOnly: true }),
+  ]);
+  const ownBook = Boolean(viewer && book.authorId === viewer.id);
+  const moreByAuthor = siblings.filter((b) => b.id !== book.id && (book.authorId ? b.authorId === book.authorId : !b.authorId)).slice(0, 3);
+  const authorHref = book.authorSlug ? `/authors/${book.authorSlug}` : null;
 
   return (
     <div className="bg-[color:var(--surface)] text-gray-900">
@@ -109,8 +132,16 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
             )}
             {book.author && (
               <Rise delay={0.5} y={10}>
-                <p className="mt-4 inline-flex items-center gap-2 text-base font-semibold text-white/80">
-                  <User className="size-4 text-academy-discount" /> by {book.author}
+                <p className="mt-4 inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-base font-semibold text-white/80 lg:justify-start">
+                  <span className="inline-flex items-center gap-2">
+                    <User className="size-4 text-academy-discount" /> by{" "}
+                    {authorHref ? <Link href={authorHref} className="underline decoration-white/30 underline-offset-4 hover:text-white">{book.author}</Link> : book.author}
+                  </span>
+                  {book.ratingCount > 0 && (
+                    <a href="#reviews" className="inline-flex items-center gap-2 text-sm">
+                      <Stars value={book.ratingAvg ?? 0} className="text-academy-discount" /> {book.ratingAvg} ({book.ratingCount})
+                    </a>
+                  )}
                 </p>
               </Rise>
             )}
@@ -136,14 +167,20 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
                     href="#buy"
                     className="group inline-flex items-center gap-2 rounded-full bg-academy-discount px-8 py-4 text-base font-bold text-academy-discount-fg shadow-[0_15px_40px_-10px_rgba(232,163,61,0.6)] transition hover:bg-white"
                   >
-                    Buy now — instant delivery <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
+                    {owned ? "In your library" : "Buy now — read instantly"} <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
                   </a>
                 </Magnetic>
-                {book.highlights.length > 0 && (
-                  <a href="#inside" className="px-4 py-3 font-semibold text-white/75 transition hover:text-white">
-                    What&apos;s inside
-                  </a>
+                {book.hasSample && !owned && (
+                  <Link href={`/read/${book.id}?sample=1`} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3.5 font-semibold text-white transition hover:bg-white/10">
+                    <Eye className="size-4" /> Read a free sample
+                  </Link>
                 )}
+                {owned && (
+                  <Link href={`/read/${book.id}`} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3.5 font-semibold text-white transition hover:bg-white/10">
+                    <BookOpen className="size-4" /> Read now
+                  </Link>
+                )}
+                {!owned && !ownBook && <WishlistButton bookId={book.id} initial={wishlist.includes(book.id)} signedIn={Boolean(viewer)} variant="dark" />}
               </div>
             </Rise>
 
@@ -151,9 +188,9 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
               <div className="mt-10 flex flex-wrap justify-center gap-2 lg:justify-start">
                 {[
                   book.pages ? { icon: FileText, text: `${book.pages} pages` } : null,
-                  { icon: Download, text: "PDF download" },
-                  { icon: Smartphone, text: "Any device" },
-                  { icon: Mail, text: "Emailed to you" },
+                  book.category ? { icon: BookOpen, text: book.category } : null,
+                  { icon: Smartphone, text: "Read on any device" },
+                  { icon: Library, text: "Saved to your library" },
                 ]
                   .filter(Boolean)
                   .map((chip) => {
@@ -226,9 +263,10 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
               <dl className="sticky top-28 divide-y divide-black/5 rounded-2xl bg-[color:var(--surface)] p-6 ring-1 ring-black/5">
                 {[
                   { label: "Author", value: book.author || "Maekandex" },
-                  { label: "Format", value: "PDF ebook" },
+                  book.category ? { label: "Category", value: book.category } : null,
+                  { label: "Format", value: "Ebook, read online" },
                   book.pages ? { label: "Length", value: `${book.pages} pages` } : null,
-                  { label: "Delivery", value: "Instant + email" },
+                  { label: "Delivery", value: "Instant, in your library" },
                   { label: "Price", value: formatNaira(book.priceNaira) },
                 ]
                   .filter(Boolean)
@@ -257,7 +295,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
               </div>
               <div className="min-w-0">
                 <p className="truncate font-bold text-white">{book.title}</p>
-                <p className="text-sm text-white/50">PDF ebook{book.author ? ` · ${book.author}` : ""}</p>
+                <p className="text-sm text-white/50">Ebook{book.author ? ` · ${book.author}` : ""}</p>
               </div>
             </div>
             <dl className="mt-6 space-y-3 text-sm">
@@ -280,30 +318,112 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
             </dl>
             <ul className="mt-8 space-y-3 text-sm text-white/70">
               <li className="flex items-center gap-3"><ShieldCheck className="size-5 text-academy-discount" /> Card, bank transfer or USSD via Nomba</li>
-              <li className="flex items-center gap-3"><Download className="size-5 text-academy-discount" /> Download right after payment</li>
-              <li className="flex items-center gap-3"><Mail className="size-5 text-academy-discount" /> A copy of the link in your inbox</li>
+              <li className="flex items-center gap-3"><BookOpen className="size-5 text-academy-discount" /> Start reading right after payment</li>
+              <li className="flex items-center gap-3"><Library className="size-5 text-academy-discount" /> Yours for good, on every device</li>
             </ul>
           </Reveal>
 
           <Reveal delay={0.1}>
             <div className="rounded-[1.75rem] bg-white p-6 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:p-8">
               <div className="mb-6 flex items-center justify-between">
-                <span className="text-lg font-bold text-heading-deep">Your details</span>
+                <span className="text-lg font-bold text-heading-deep">{owned ? "Your copy" : "Checkout"}</span>
                 <span className="flex items-center gap-2 rounded-full bg-[#0C0C0C] px-3 py-1.5 text-xs font-bold text-white">
                   <span className="size-2 animate-pulse rounded-full bg-emerald-400" /> nomba
                 </span>
               </div>
-              <BuyForm bookId={book.id} priceNaira={book.priceNaira} />
-              <p className="mt-5 text-center text-sm text-gray-500">
-                Already bought this?{" "}
-                <Link href="/my-books" className="font-semibold text-brand hover:underline">
-                  Get your download link again
-                </Link>
-              </p>
+              <BuyForm bookId={book.id} priceNaira={book.priceNaira} viewerEmail={viewer?.email ?? null} owned={owned} ownBook={ownBook} />
+              {!viewer && (
+                <p className="mt-5 text-center text-sm text-gray-500">
+                  Already bought this?{" "}
+                  <Link href={`/login?next=${encodeURIComponent(`/read/${book.id}`)}`} className="font-semibold text-brand hover:underline">
+                    Sign in to read it
+                  </Link>
+                </p>
+              )}
             </div>
           </Reveal>
         </div>
       </section>
+
+      {/* ---------- Author ---------- */}
+      {authorProfile && authorProfile.bio && (
+        <section className="mx-auto max-w-6xl px-5 pt-20 sm:px-6 sm:pt-28">
+          <Reveal>
+            <div className="flex flex-col gap-6 rounded-[2rem] bg-white p-7 ring-1 ring-black/5 sm:flex-row sm:items-center sm:p-10">
+              <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-magenta to-brand text-3xl font-black text-white">
+                {authorProfile.penName.charAt(0)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold uppercase tracking-[0.25em] text-brand">About the author</p>
+                <p className="mt-2 text-2xl font-black text-heading-deep">{authorProfile.penName}</p>
+                <p className="mt-2 line-clamp-4 whitespace-pre-line text-gray-600">{authorProfile.bio}</p>
+              </div>
+              {authorHref && (
+                <Link href={authorHref} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-glass px-5 py-3 font-semibold text-heading-deep hover:bg-glass-soft">
+                  All books <ArrowRight className="size-4" />
+                </Link>
+              )}
+            </div>
+          </Reveal>
+        </section>
+      )}
+
+      {/* ---------- Reviews ---------- */}
+      <section id="reviews" className="mx-auto max-w-6xl scroll-mt-24 px-5 pt-20 sm:px-6 sm:pt-28">
+        <Reveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-bold uppercase tracking-[0.25em] text-brand">Reviews</p>
+            <h2 className="mt-3 text-3xl font-black text-heading-deep sm:text-5xl">What readers say</h2>
+          </div>
+          {book.ratingCount > 0 && (
+            <div className="flex items-center gap-3">
+              <span className="text-5xl font-black text-heading-deep">{book.ratingAvg}</span>
+              <div>
+                <Stars value={book.ratingAvg ?? 0} size={18} className="text-academy-discount" />
+                <p className="text-sm text-gray-500">{book.ratingCount} review{book.ratingCount > 1 ? "s" : ""}</p>
+              </div>
+            </div>
+          )}
+        </Reveal>
+        {owned && (
+          <div className="mt-6 flex items-center justify-between gap-4 rounded-2xl bg-glass-soft p-4">
+            <p className="text-sm font-semibold text-heading-deep">{myReview ? "Thanks for your review!" : "You own this book — tell other readers what you think."}</p>
+            <ReviewButton bookId={book.id} title={book.title} initial={myReview ? { rating: myReview.rating, body: myReview.body } : null} />
+          </div>
+        )}
+        {reviews.length === 0 ? (
+          <p className="mt-8 rounded-2xl border border-dashed border-heading-deep/15 bg-white p-8 text-center text-gray-500">No reviews yet. Readers who buy the book can leave one.</p>
+        ) : (
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            {reviews.slice(0, 8).map((r) => (
+              <figure key={r.userId} className="rounded-2xl bg-white p-6 ring-1 ring-black/5">
+                <Stars value={r.rating} className="text-academy-discount" />
+                {r.body && <blockquote className="mt-3 whitespace-pre-line text-gray-700">{r.body}</blockquote>}
+                <figcaption className="mt-4 text-sm font-semibold text-heading-deep">{r.name} <span className="font-normal text-gray-400">· verified reader</span></figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {moreByAuthor.length > 0 && (
+        <section className="mx-auto max-w-6xl px-5 pt-20 sm:px-6 sm:pt-28">
+          <h2 className="text-2xl font-black text-heading-deep sm:text-3xl">More from {book.author || "Maekandex"}</h2>
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            {moreByAuthor.map((b) => (
+              <Link key={b.id} href={`/books/${b.slug}`} className="flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:ring-brand/30">
+                <div className="book3d-scene w-14 shrink-0">
+                  <Book3D book={b} thickness={9} coverWidth={140} style={{ transform: "rotateY(-20deg)" }} />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-heading-deep">{b.title}</p>
+                  <p className="text-sm text-gray-500">{formatNaira(b.priceNaira)}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ---------- FAQ ---------- */}
       <section className="mx-auto max-w-3xl px-5 py-20 sm:px-6 sm:py-28">
@@ -322,11 +442,11 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
 
       <SiteFooter />
 
-      <MobileBuyBar
+      {!owned && !ownBook && <MobileBuyBar
         title={book.title}
         price={formatNaira(book.priceNaira)}
         compareAt={book.compareAtNaira ? formatNaira(book.compareAtNaira) : undefined}
-      />
+      />}
     </div>
   );
 }

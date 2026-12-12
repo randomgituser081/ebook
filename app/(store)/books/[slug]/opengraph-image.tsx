@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
-import { getBookBySlug, getBookCover } from "@/lib/books";
+import { getBookBySlug, getBookCover, isOnSale } from "@/lib/books";
 import { formatNaira } from "@/lib/format";
 
 // The preview card shown when a book link is shared (WhatsApp, X, Facebook, LinkedIn…).
@@ -12,7 +12,7 @@ export const contentType = "image/png";
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const found = await getBookBySlug(slug);
-  const book = found?.published ? found : undefined;
+  const book = found && isOnSale(found) ? found : undefined;
 
   // Embed the real cover (converted to PNG, which the image renderer understands).
   let cover: string | null = null;
@@ -74,7 +74,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
                 {/* the image font has no ₦ glyph */ formatNaira(book.priceNaira).replace("₦", "NGN ")}
               </div>
             ) : null}
-            <div style={{ fontSize: 24, color: "rgba(255,255,255,0.7)" }}>Instant PDF · Pay with Nomba</div>
+            <div style={{ fontSize: 24, color: "rgba(255,255,255,0.7)" }}>Read instantly · Pay with Nomba</div>
           </div>
         </div>
       </div>

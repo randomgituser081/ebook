@@ -1,80 +1,135 @@
 # Maekandex Bookstore
 
-Standalone Next.js app for **bookstore.maekandex.com** — sells ebooks, paid through Nomba,
-delivered by email (Lenhub), with an admin to post books and see sales. Data lives in Postgres.
+Next.js app for **bookstore.maekandex.com**, a multi-author ebook marketplace. Authors sign up, verify
+their identity, add a bank account, sign the author agreement and sell their books. Readers buy through
+Nomba and read in the browser; there are no downloads. Maekandex keeps a commission (20% by default) and
+pays authors automatically through Nomba transfers. Email goes through Lenhub and data lives in Postgres.
 
-## Pages
+## Who sees what
+
+Everyone signs in at `/login` with an emailed 6-digit code (no passwords). The header account menu
+and the site footer link every person to each dashboard they can open.
+
+| Role | Dashboard | What they do |
+| --- | --- | --- |
+| Reader | `/library` | Books they own, reading progress, wishlist (`/library/wishlist`), account (`/account`) |
+| Author | `/author` | Onboarding (profile → ID → bank → agreement → submit); once approved: books, sales, payouts, settings |
+| Admin | `/admin` | Overview, books (review queue), authors (ID check, approve), sales + CSV, payouts, reviews, users |
+
+Admins are the emails in `ADMIN_EMAILS` plus anyone made admin in `/admin/users`. The old shared
+`ADMIN_PASSWORD` still works at `/admin/login?password=1` as a break-glass login.
+
+## Public pages
 
 | Path | What |
 | --- | --- |
-| `/` | Storefront — all published books |
-| `/books/<slug>` | A book's landing page + checkout |
-| `/thank-you` | After payment: confirms with Nomba, shows the download |
-| `/admin` | Overview: revenue, books, **sales record** (+ CSV export) |
-| `/admin/books/new`, `/admin/books/<id>` | Post / edit a book (PDF, cover, price, publish) |
+| `/` | Storefront: search, categories, sorting |
+| `/books/<slug>` | Book page: free sample, ratings and reviews, author bio, checkout |
+| `/authors/<slug>` | Author's public page and their books |
+| `/sell` | "Publish with us": how selling works, the 80/20 split, payouts |
+| `/read/<bookId>` | The reader (full book for owners, sample for everyone else) |
+| `/legal/author-agreement` | The author agreement (**draft, needs a lawyer's review**) |
+| `/thank-you` | After payment: confirms with Nomba, then "Start reading" |
+
+`/my-books` (the old "find my purchase" page) redirects to `/library`. Old emailed download links
+now open the reader.
+
+## Author lifecycle
+
+1. **Profile:** pen name, legal name, bio and phone.
+2. **Identity:** NIN, international passport or national ID card. Front and back are stored in the
+   database. An admin checks them by hand at `/admin/authors/<id>`.
+3. **Bank:** the account name is looked up from the bank through Nomba and must match the legal name.
+4. **Agreement:** the author scrolls through it and signs by typing their legal name. The version, name,
+   time, IP and browser are recorded.
+5. **Submit**, then the admin approves or rejects with a note, and the author is emailed.
+
+Approved authors upload books. Each book is reviewed by an admin before it goes on sale. A book is on
+sale only when it is **published by its owner, approved by Maekandex, and its author is in good
+standing**. Suspending an author takes all their books off sale at once. Books that have buyers can't
+be deleted, only taken off sale, so buyers keep their copies.
+
+## Money
+
+- When an order is marked paid, the split is fixed on the order: `commission_bps` (default
+  `COMMISSION_PERCENT`=20, or a per-author rate set by an admin), `author_share_naira` and
+  `platform_share_naira`. Books with no author (Maekandex's own) keep 100%.
+- Sales are held for `PAYOUT_HOLD_DAYS` (3) before they can be paid out.
+- Payouts go out with Nomba `transfers/bank`. They run every `PAYOUT_INTERVAL_HOURS` (24), when an
+  author presses Withdraw, or when an admin presses "Pay" or "Pay all". The minimum is
+  `PAYOUT_MIN_NAIRA` (1000).
+- Guards against double payment:
+  - A per-author database lock.
+  - A timeout is recorded as "processing" and re-checked with Nomba, never re-sent.
+  - Payouts pause for 24 hours after a bank-account change.
+  - Admins can pause an author's payouts.
+- **Nothing is sent unless `PAYOUTS_ENABLED=true`.** Until then, earnings simply accumulate.
+- Nomba only accepts transfer and bank-lookup calls from whitelisted server IPs. Whitelist the
+  production server's IP in the Nomba dashboard before switching payouts on.
+
+## Reading (no downloads)
+
+- PDFs are streamed to the browser in ranges (`/api/read/<id>`) to readers who own the book, and drawn
+  with pdf.js onto a canvas, with no text layer and no file to save.
+- Each page is watermarked with the reader's email.
+- Printing, Ctrl+S/P/C/A and right-click are blocked.
+- Progress is saved per reader.
+- The reader has themes (light, sepia, dark), zoom, a table of contents and full screen.
+- The free sample (about 10%, or a length the author chooses) is cut with pdf-lib when the book is
+  saved.
+
+No browser reader can stop a determined person from photographing the screen. The watermark makes
+leaks traceable.
 
 ## Data (Postgres)
 
-Set `DATABASE_URL`. Tables are created automatically on first start (`lib/db.ts`), inside their own
-Postgres schema (`DATABASE_SCHEMA`, default `bookstore`) so they never mix with other apps' tables:
+Set `DATABASE_URL`. Tables are created and migrated automatically on start (`lib/db.ts`) inside their
+own schema (`DATABASE_SCHEMA`, default `bookstore`). Main tables:
 
-| Table | Holds |
-| --- | --- |
-| `books` | title, author, description, price, published… |
-| `book_files` | each book's PDF and cover image (`bytea`) — kept apart so listing books stays light |
-| `orders` | one row per checkout; rows with `paid_at` are the **sales record** |
+- Catalogue and sales: `books`, `book_files` (PDF, sample, cover), `orders` (sales record with the
+  split).
+- Accounts: `users`, `sessions`, `login_codes`.
+- Authors: `author_profiles`, `author_documents` (ID scans), `payouts`.
+- Readers: `reviews`, `reading_progress`, `wishlist`.
+- Scheduling: `app_state`.
 
-Because the files are in the database too, backing up Postgres backs up everything — no volume to mount.
+Everything, files included, is in the database, so backing up Postgres backs up the whole store.
 
 ## How a purchase flows
 
-1. Buyer submits name + email on a book page → `POST /api/ebook/checkout` creates a Nomba
-   order. The price always comes from the database, never from the browser.
-2. Buyer pays on Nomba and is sent back to `/thank-you?ref=…`.
-3. That page polls `GET /api/ebook/verify`, which confirms with Nomba, **records the sale**,
-   and emails a signed download link through Lenhub (once per order).
-4. `POST /api/ebook/webhook` does the same when the buyer never returns to the page.
-
-Download links last 7 days and work for 3 downloads (`EBOOK_MAX_DOWNLOADS`). No buyer logins.
-
-**Lost the email?** Buyers go to `/my-books`, enter the email they paid with, and a fresh link is emailed
-to that address (never shown on screen, and the answer is identical whether or not the email has a
-purchase). Each purchase can be re-sent 3 times (`EBOOK_MAX_RESENDS`); every re-send resets the
-downloads and gives a new 7 days. The form is rate-limited per IP and per email.
-
-**Payments Nomba doesn't send back:** the server also checks unconfirmed checkouts itself (see
-`lib/reconciler.ts`), so a paid order is confirmed and emailed even if the buyer never returns.
+1. A signed-in reader presses Buy. `POST /api/ebook/checkout` creates a Nomba order; the price
+   always comes from the database. Signed-out buyers sign in inline first.
+2. They pay on Nomba and come back to `/thank-you?ref=…`. That page calls `/api/ebook/verify`, which
+   confirms with Nomba, records the sale with its split, emails the reader a "start reading" link and
+   emails the author "you made a sale".
+3. `POST /api/ebook/webhook` and the background reconciler (`lib/reconciler.ts`) settle payments
+   whose buyers never return.
 
 ## Run locally
 
 ```
-createdb bookstore                 # or any empty Postgres database
-copy .env.example .env.local       # set DATABASE_URL and ADMIN_PASSWORD at least
+copy .env.example .env.local       # DATABASE_URL, ADMIN_EMAILS at least
 npm install
-npm run dev
+npm run dev                        # also copies the pdf.js worker into public/
 ```
 
-On an empty database in development one dummy book is added so the store isn't empty.
-Without Nomba/Lenhub values the store and admin work; checkout reports "payments not available".
+Without Lenhub configured, the sign-in code is shown on screen in development. Without Nomba,
+checkout reports "payments not available". `npm run typecheck` runs TypeScript.
 
 ## Deploy on Coolify
 
-1. **Database:** add a PostgreSQL resource (or create a `bookstore` database on the existing server).
-2. **Application:** new resource → this GitHub repo, branch `main`, build pack **Dockerfile**, port **3000**,
-   domain `bookstore.maekandex.com`. Health check: `GET /`.
-3. **Environment variables:** `DATABASE_URL` (the database's *internal* connection URL), `ADMIN_PASSWORD`,
-   `SITE_URL=https://bookstore.maekandex.com`, plus the Nomba/Lenhub values when you're ready.
-4. Deploy, open `/admin`, sign in, and add the first book. Production starts with an empty store
-   (the dummy book is only seeded in development).
+Same as before (Dockerfile build, port 3000, `bookstore.maekandex.com`). Environment variables:
+`DATABASE_URL`, `SITE_URL`, `ADMIN_EMAILS`, the Nomba and Lenhub values, and optionally
+`ADMIN_PASSWORD`, `COMMISSION_PERCENT`, `PAYOUT_*` and `PAYOUTS_ENABLED`. See `.env.example`. The
+database migration runs on first start.
 
-Webhook URL to register in the Nomba dashboard: `https://bookstore.maekandex.com/api/ebook/webhook`
-(only useful if the Nomba account's webhook isn't already pointed at another service —
-the thank-you page also settles payments when the buyer returns).
+Nomba webhook: `https://bookstore.maekandex.com/api/ebook/webhook`.
 
 ## Security notes
 
-- Admin is a single shared password (`ADMIN_PASSWORD`) → signed httpOnly cookie, 7 days, with
-  login throttling. Keep `/admin` behind HTTPS.
-- Uploaded files are validated by content (PDF / PNG / JPG / WEBP), not by file name.
-- Order references embed the book id; only `MKX-BK-…` references from this store are honoured,
-  since the Nomba account is shared with other products.
+- Sign-in codes are stored hashed. They expire after 10 minutes and allow 5 attempts.
+- Sessions are httpOnly cookies that last 30 days. "Sign out everywhere" is under Account.
+- Uploads (PDFs, covers, ID scans) are checked by their content, not their file name. ID scans are only
+  served to admins.
+- Order references embed the book id. Only `MKX-BK-…` references are honoured, because the Nomba
+  account is shared with other products.

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, CheckCircle2, CreditCard, Download, Mail, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, CreditCard, Library, ShieldCheck, Smartphone, Sparkles, Star } from "lucide-react";
 import { Book3D } from "@/component/Book3D";
 import { Reveal, Stagger, StaggerItem } from "@/component/motion";
 import { TiltBook } from "@/component/TiltBook";
@@ -37,9 +37,9 @@ export function HeroBooks({ books }: { books: Book[] }) {
 }
 
 const TICKER = [
-  { icon: Download, text: "Instant PDF download" },
+  { icon: BookOpen, text: "Read instantly in your browser" },
   { icon: CreditCard, text: "Card, transfer or USSD" },
-  { icon: Mail, text: "Delivered to your inbox" },
+  { icon: Library, text: "Your library on every device" },
   { icon: Smartphone, text: "Read on any device" },
   { icon: ShieldCheck, text: "Secured by Nomba" },
 ];
@@ -144,6 +144,12 @@ export function BookGrid({ books }: { books: Book[] }) {
             <div className="flex flex-1 flex-col p-6">
               <h3 className="text-xl font-bold text-heading-deep">{book.title}</h3>
               {book.author && <p className="mt-1 text-sm text-gray-500">by {book.author}</p>}
+              {book.ratingCount > 0 && (
+                <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-heading-deep">
+                  <Star className="size-4 fill-academy-discount text-academy-discount" /> {book.ratingAvg}
+                  <span className="font-normal text-gray-400">({book.ratingCount})</span>
+                </p>
+              )}
               {book.subtitle && <p className="mt-3 line-clamp-2 text-sm text-gray-600">{book.subtitle}</p>}
               <div className="mt-auto flex items-center justify-between pt-6">
                 <Price book={book} size="md" />
@@ -162,7 +168,7 @@ export function BookGrid({ books }: { books: Book[] }) {
 const STEPS = [
   { icon: BookOpen, title: "Pick a book", text: "Browse the collection and open any book to see what's inside." },
   { icon: CreditCard, title: "Pay with Nomba", text: "Card, bank transfer or USSD — in Naira, on a secure checkout." },
-  { icon: Mail, title: "Read in minutes", text: "Download instantly, and get the link in your inbox to keep." },
+  { icon: Library, title: "Read in seconds", text: "The book opens in your library — on any phone, tablet or computer." },
 ];
 
 export function HowItWorks() {

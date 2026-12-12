@@ -26,8 +26,8 @@ export default function NotFound() {
         >
           Browse books <ArrowRight className="size-4" />
         </Link>
-        <Link href="/my-books" className="px-4 py-3 font-semibold text-white/75 transition hover:text-white">
-          Find my purchase
+        <Link href="/library" className="px-4 py-3 font-semibold text-white/75 transition hover:text-white">
+          My library
         </Link>
       </div>
     </main>

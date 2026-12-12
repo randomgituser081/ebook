@@ -1,7 +1,10 @@
-// Server-only book catalogue, managed from /admin and stored in Postgres
-// (book details in `books`, the PDF and cover image in `book_files`).
+// Server-only book catalogue, stored in Postgres (details in `books`, the PDF, its free sample
+// and the cover image in `book_files`). Books belong to an author (author_id) or to Maekandex
+// itself (author_id null), and go through review before they're on sale.
 import { randomBytes } from "crypto";
 import { query, withTransaction } from "@/lib/db";
+import { analysePdf } from "@/lib/pdf";
+import type { BookStatus } from "@/lib/categories";
 
 export type Book = {
   id: string;
@@ -15,14 +18,36 @@ export type Book = {
   compareAtNaira: number | null;
   pages: number | null;
   hasCover: boolean;
+  hasSample: boolean;
+  samplePages: number | null;
   published: boolean;
+  status: BookStatus;
+  reviewNote: string;
+  category: string;
+  authorId: string | null;
+  authorSlug: string | null;
+  /** The owner's account is approved (or the book is Maekandex's own). */
+  ownerActive: boolean;
+  ratingAvg: number | null;
+  ratingCount: number;
+  submittedAt: number | null;
   createdAt: number;
   updatedAt: number;
 };
 
 export type BookInput = Pick<
   Book,
-  "title" | "subtitle" | "author" | "description" | "highlights" | "priceNaira" | "compareAtNaira" | "pages" | "published"
+  | "title"
+  | "subtitle"
+  | "author"
+  | "description"
+  | "highlights"
+  | "priceNaira"
+  | "compareAtNaira"
+  | "pages"
+  | "published"
+  | "category"
+  | "samplePages"
 >;
 
 export type BookFiles = {
@@ -42,14 +67,33 @@ type BookRow = {
   compare_at_naira: number | null;
   pages: number | null;
   has_cover: boolean;
+  has_sample: boolean;
+  sample_pages: number | null;
   published: boolean;
+  status: BookStatus;
+  review_note: string;
+  category: string;
+  author_id: string | null;
+  author_slug: string | null;
+  owner_active: boolean;
+  rating_avg: string | null;
+  rating_count: number;
+  submitted_at: number | null;
   created_at: number;
   updated_at: number;
 };
 
 const SELECT_BOOK = `
-  SELECT b.*, EXISTS (SELECT 1 FROM book_files f WHERE f.book_id = b.id AND f.cover IS NOT NULL) AS has_cover
-  FROM books b`;
+  SELECT b.*,
+    EXISTS (SELECT 1 FROM book_files f WHERE f.book_id = b.id AND f.cover IS NOT NULL) AS has_cover,
+    EXISTS (SELECT 1 FROM book_files f WHERE f.book_id = b.id AND f.sample IS NOT NULL) AS has_sample,
+    a.slug AS author_slug,
+    (b.author_id IS NULL OR a.status = 'approved') AS owner_active,
+    r.avg AS rating_avg, COALESCE(r.count, 0)::int AS rating_count
+  FROM books b
+  LEFT JOIN author_profiles a ON a.user_id = b.author_id
+  LEFT JOIN (SELECT book_id, round(avg(rating)::numeric, 1) AS avg, count(*) AS count
+             FROM reviews WHERE NOT hidden GROUP BY book_id) r ON r.book_id = b.id`;
 
 function toBook(row: BookRow): Book {
   return {
@@ -64,41 +108,63 @@ function toBook(row: BookRow): Book {
     compareAtNaira: row.compare_at_naira,
     pages: row.pages,
     hasCover: row.has_cover,
+    hasSample: row.has_sample,
+    samplePages: row.sample_pages,
     published: row.published,
+    status: row.status,
+    reviewNote: row.review_note,
+    category: row.category,
+    authorId: row.author_id,
+    authorSlug: row.author_slug,
+    ownerActive: row.owner_active,
+    ratingAvg: row.rating_avg === null ? null : Number(row.rating_avg),
+    ratingCount: row.rating_count,
+    submittedAt: row.submitted_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-// The catalogue is tiny and changes rarely, but every page view needs it — and the database is
-// on another server. So it's kept in memory: served instantly, refreshed in the background once
-// it is a minute old, and reloaded immediately whenever the admin saves a book (this process).
-const CATALOGUE_TTL_MS = 60_000;
-let catalogue: { at: number; books: Book[] } | null = null;
-let loading: Promise<Book[]> | null = null;
+/** On sale: listed by its owner, approved by Maekandex, and the owner's account is in good standing. */
+export const isOnSale = (book: Book): boolean => book.published && book.status === "approved" && book.ownerActive;
 
-function loadCatalogue(): Promise<Book[]> {
-  loading ??= query<BookRow>(`${SELECT_BOOK} ORDER BY b.created_at DESC`)
+// The catalogue is small and changes rarely, but every page view needs it — and the database is
+// on another server. So it's kept in memory: served instantly, refreshed in the background once
+// it is a minute old, and reloaded immediately whenever a book (or review) is saved.
+const CATALOGUE_TTL_MS = 60_000;
+// Kept on globalThis: Next bundles API routes and pages separately, so a plain module variable
+// would give each bundle its own copy, and a book saved through the API would not show on the
+// pages until their copy went stale.
+type CatalogueCache = { catalogue: { at: number; books: Book[] } | null; loading: Promise<Book[]> | null };
+const cache: CatalogueCache = ((globalThis as { __mkxCatalogue?: CatalogueCache }).__mkxCatalogue ??= {
+  catalogue: null,
+  loading: null,
+});
+
+export function loadCatalogue(): Promise<Book[]> {
+  cache.loading ??= query<BookRow>(`${SELECT_BOOK} ORDER BY b.created_at DESC`)
     .then(({ rows }) => {
       const books = rows.map(toBook);
-      catalogue = { at: Date.now(), books };
+      cache.catalogue = { at: Date.now(), books };
       return books;
     })
     .finally(() => {
-      loading = null;
+      cache.loading = null;
     });
-  return loading;
+  return cache.loading;
 }
 
 async function allBooks(): Promise<Book[]> {
-  if (!catalogue) return loadCatalogue(); // first request after start: wait for it
-  if (Date.now() - catalogue.at > CATALOGUE_TTL_MS) void loadCatalogue().catch(() => undefined); // refresh behind the scenes
-  return catalogue.books;
+  if (!cache.catalogue) return loadCatalogue(); // first request after start: wait for it
+  if (Date.now() - cache.catalogue.at > CATALOGUE_TTL_MS) void loadCatalogue().catch(() => undefined);
+  return cache.catalogue.books;
 }
 
-export async function listBooks(opts: { publishedOnly?: boolean } = {}): Promise<Book[]> {
-  const books = await allBooks();
-  return opts.publishedOnly ? books.filter((b) => b.published) : books;
+export async function listBooks(opts: { publishedOnly?: boolean; authorId?: string } = {}): Promise<Book[]> {
+  let books = await allBooks();
+  if (opts.publishedOnly) books = books.filter(isOnSale);
+  if (opts.authorId) books = books.filter((b) => b.authorId === opts.authorId);
+  return books;
 }
 
 export async function getBook(id: string): Promise<Book | undefined> {
@@ -111,12 +177,28 @@ export async function getBookBySlug(slug: string): Promise<Book | undefined> {
 
 // ---- Files ------------------------------------------------------------------
 
-export async function bookPdfSize(id: string): Promise<number | null> {
+export async function bookPdfSize(id: string, which: "pdf" | "sample" = "pdf"): Promise<number | null> {
+  const column = which === "sample" ? "sample" : "pdf";
   const { rows } = await query<{ size: number | null }>(
-    "SELECT octet_length(pdf) AS size FROM book_files WHERE book_id = $1",
+    `SELECT octet_length(${column}) AS size FROM book_files WHERE book_id = $1`,
     [id],
   );
   return rows[0]?.size ?? null;
+}
+
+/** A byte range of the book (or its sample) — lets the reader open big books without loading them whole. */
+export async function getBookPdfRange(
+  id: string,
+  which: "pdf" | "sample",
+  start: number,
+  length: number,
+): Promise<Buffer | null> {
+  const column = which === "sample" ? "sample" : "pdf";
+  const { rows } = await query<{ part: Buffer | null }>(
+    `SELECT substring(${column} FROM $2 FOR $3) AS part FROM book_files WHERE book_id = $1`,
+    [id, start + 1, length],
+  );
+  return rows[0]?.part ?? null;
 }
 
 export async function getBookPdf(id: string): Promise<Buffer | null> {
@@ -151,31 +233,52 @@ async function uniqueSlug(title: string, ownId?: string): Promise<string> {
   return slug;
 }
 
-async function saveFiles(
-  client: { query: (text: string, params: unknown[]) => Promise<unknown> },
-  id: string,
-  files: BookFiles,
-): Promise<void> {
-  if (!files.pdf && !files.cover) return;
+type Client = { query: (text: string, params: unknown[]) => Promise<unknown> };
+
+async function saveFiles(client: Client, id: string, files: BookFiles, sample: Buffer | null | undefined): Promise<void> {
+  if (!files.pdf && !files.cover && sample === undefined) return;
   await client.query(
-    `INSERT INTO book_files (book_id, pdf, cover, cover_type) VALUES ($1, $2, $3, $4)
+    `INSERT INTO book_files (book_id, pdf, cover, cover_type, sample) VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT (book_id) DO UPDATE SET
        pdf        = COALESCE(EXCLUDED.pdf, book_files.pdf),
        cover      = COALESCE(EXCLUDED.cover, book_files.cover),
-       cover_type = COALESCE(EXCLUDED.cover_type, book_files.cover_type)`,
-    [id, files.pdf ?? null, files.cover?.data ?? null, files.cover?.type ?? null],
+       cover_type = COALESCE(EXCLUDED.cover_type, book_files.cover_type),
+       sample     = CASE WHEN $6 THEN EXCLUDED.sample ELSE book_files.sample END`,
+    [id, files.pdf ?? null, files.cover?.data ?? null, files.cover?.type ?? null, sample ?? null, sample !== undefined],
   );
 }
 
-export async function createBook(input: BookInput, files: BookFiles & { pdf: Buffer }): Promise<Book> {
+/** Page count + sample for a new PDF, or a rebuilt sample when only the sample length changed. */
+async function pdfFacts(
+  id: string | null,
+  input: BookInput,
+  files: BookFiles,
+  previous?: Book,
+): Promise<{ pages: number | null; samplePages: number | null; sample: Buffer | null | undefined }> {
+  const sampleChanged = previous && input.samplePages !== previous.samplePages;
+  const source = files.pdf ?? (sampleChanged && id ? await getBookPdf(id) : null);
+  if (!source) return { pages: input.pages ?? previous?.pages ?? null, samplePages: previous?.samplePages ?? null, sample: undefined };
+  const facts = await analysePdf(source, input.samplePages);
+  if (!facts) return { pages: input.pages, samplePages: null, sample: null };
+  return { pages: input.pages ?? facts.pages, samplePages: facts.samplePages, sample: facts.sample };
+}
+
+export async function createBook(
+  input: BookInput,
+  files: BookFiles & { pdf: Buffer },
+  opts: { authorId?: string | null; status?: BookStatus } = {},
+): Promise<Book> {
   const id = randomBytes(5).toString("hex");
   const slug = await uniqueSlug(input.title);
   const now = Date.now();
+  const status = opts.status ?? "approved";
+  const facts = await pdfFacts(null, input, files);
 
   await withTransaction(async (client) => {
     await client.query(
-      `INSERT INTO books (id, slug, title, subtitle, author, description, highlights, price_naira, compare_at_naira, pages, published, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)`,
+      `INSERT INTO books (id, slug, title, subtitle, author, description, highlights, price_naira, compare_at_naira, pages,
+                          published, category, sample_pages, author_id, status, submitted_at, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17)`,
       [
         id,
         slug,
@@ -186,26 +289,41 @@ export async function createBook(input: BookInput, files: BookFiles & { pdf: Buf
         JSON.stringify(input.highlights),
         input.priceNaira,
         input.compareAtNaira,
-        input.pages,
+        facts.pages,
         input.published,
+        input.category,
+        facts.samplePages,
+        opts.authorId ?? null,
+        status,
+        status === "pending" ? now : null,
         now,
       ],
     );
-    await saveFiles(client, id, files);
+    await saveFiles(client, id, files, facts.sample);
   });
 
   await loadCatalogue();
   return (await getBook(id))!;
 }
 
-export async function updateBook(id: string, input: BookInput, files: BookFiles = {}): Promise<Book | null> {
-  if (!(await loadCatalogue()).some((b) => b.id === id)) return null;
+export async function updateBook(
+  id: string,
+  input: BookInput,
+  files: BookFiles = {},
+  opts: { status?: BookStatus } = {},
+): Promise<Book | null> {
+  const previous = (await loadCatalogue()).find((b) => b.id === id);
+  if (!previous) return null;
   const slug = await uniqueSlug(input.title, id);
+  const facts = await pdfFacts(id, input, files, previous);
+  const status = opts.status ?? previous.status;
 
   await withTransaction(async (client) => {
     await client.query(
       `UPDATE books SET slug=$2, title=$3, subtitle=$4, author=$5, description=$6, highlights=$7,
-              price_naira=$8, compare_at_naira=$9, pages=$10, published=$11, updated_at=$12
+              price_naira=$8, compare_at_naira=$9, pages=$10, published=$11, category=$12, sample_pages=$13,
+              status=$14, submitted_at = CASE WHEN $14 = 'pending' AND status <> 'pending' THEN $15 ELSE submitted_at END,
+              updated_at=$15
        WHERE id=$1`,
       [
         id,
@@ -217,16 +335,30 @@ export async function updateBook(id: string, input: BookInput, files: BookFiles 
         JSON.stringify(input.highlights),
         input.priceNaira,
         input.compareAtNaira,
-        input.pages,
+        facts.pages,
         input.published,
+        input.category,
+        facts.samplePages,
+        status,
         Date.now(),
       ],
     );
-    await saveFiles(client, id, files);
+    await saveFiles(client, id, files, facts.sample);
   });
 
   await loadCatalogue();
   return (await getBook(id)) ?? null;
+}
+
+/** Admin review decision on a book. */
+export async function setBookStatus(id: string, status: BookStatus, note = ""): Promise<void> {
+  await query("UPDATE books SET status = $2, review_note = $3, updated_at = $4 WHERE id = $1", [id, status, note, Date.now()]);
+  await loadCatalogue();
+}
+
+export async function setBookPublished(id: string, published: boolean): Promise<void> {
+  await query("UPDATE books SET published = $2, updated_at = $3 WHERE id = $1", [id, published, Date.now()]);
+  await loadCatalogue();
 }
 
 /**

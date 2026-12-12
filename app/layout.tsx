@@ -22,10 +22,10 @@ export const metadata: Metadata = {
     default: "Maekandex Bookstore",
     template: "%s | Maekandex Bookstore",
   },
-  description: "Buy ebooks securely in Naira and get them delivered to your inbox.",
+  description: "Books by African authors. Pay in Naira and read instantly on any device.",
   openGraph: {
     title: "Maekandex Bookstore",
-    description: "Buy ebooks securely in Naira and get them delivered to your inbox.",
+    description: "Books by African authors. Pay in Naira and read instantly on any device.",
     siteName: "Maekandex Communications Limited",
     locale: "en_NG",
     type: "website",

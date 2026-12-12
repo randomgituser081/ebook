@@ -319,3 +319,120 @@ export function webhookOrderReference(body: WebhookBody): string {
 export function webhookCustomerEmail(body: WebhookBody): string | null {
   return body.data?.customer?.email?.trim() || body.data?.order?.customerEmail?.trim() || null;
 }
+
+// ---- Payouts to authors (same endpoints the trios backend uses) ------------
+
+export type Bank = { code: string; name: string };
+
+let banksCache: { at: number; banks: Bank[] } | null = null;
+
+/** Nigerian banks Nomba can pay into (cached for a day). */
+export async function listBanks(): Promise<Bank[]> {
+  if (banksCache && Date.now() - banksCache.at < 24 * 60 * 60_000) return banksCache.banks;
+  const body = await nombaFetch<{ data?: unknown }>("transfers/banks", { method: "GET" });
+  const raw = Array.isArray(body.data)
+    ? body.data
+    : ((body.data as { results?: unknown[] } | undefined)?.results ?? []);
+  const banks = (raw as Array<{ code?: string; name?: string }>)
+    .filter((b) => b.code && b.name)
+    .map((b) => ({ code: String(b.code), name: String(b.name).trim() }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (banks.length) banksCache = { at: Date.now(), banks };
+  return banks;
+}
+
+/** Asks the bank whose account this is. Returns null if it can't be found. */
+export async function lookupAccountName(bankCode: string, accountNumber: string): Promise<string | null> {
+  try {
+    const body = await nombaFetch<{ data?: { accountName?: string } }>("transfers/bank/lookup", {
+      method: "POST",
+      body: JSON.stringify({ accountNumber, bankCode }),
+    });
+    return body.data?.accountName?.trim() || null;
+  } catch (error) {
+    console.warn("[NOMBA] account lookup failed:", (error as Error).message);
+    return null;
+  }
+}
+
+export type TransferOutcome =
+  | { state: "paid" }
+  | { state: "processing"; message: string }
+  | { state: "failed"; message: string };
+
+type TransferBody = {
+  code?: string;
+  status?: boolean | string;
+  message?: string;
+  description?: string;
+  data?: { status?: string; id?: string };
+};
+
+function transferState(body: TransferBody): TransferOutcome {
+  const status = String(body.data?.status ?? "").toUpperCase();
+  const message = body.description || body.message || status || "No details from Nomba";
+  if (looksFailed(status)) return { state: "failed", message };
+  if (["SUCCESS", "SUCCESSFUL", "PAID", "COMPLETED"].includes(status)) return { state: "paid" };
+  if (body.code === "00" || body.status === true || body.status === "true") return { state: "processing", message };
+  return { state: "failed", message };
+}
+
+/**
+ * Sends money to a bank account. A network error or timeout is reported as "processing"
+ * (the money may have gone) — never as failed — so it's checked again instead of re-sent.
+ */
+export async function sendTransfer(input: {
+  amountNaira: number;
+  bankCode: string;
+  accountNumber: string;
+  accountName: string;
+  reference: string;
+  narration: string;
+}): Promise<TransferOutcome> {
+  try {
+    const res = await fetch(`${NOMBA_API_BASE}/transfers/bank`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        accountId: NOMBA_ACCOUNT_ID,
+        Authorization: `Bearer ${await getAccessToken()}`,
+      },
+      body: JSON.stringify({
+        amount: input.amountNaira,
+        bankCode: input.bankCode,
+        accountNumber: input.accountNumber,
+        accountName: input.accountName,
+        merchantTxRef: input.reference,
+        senderName: "Maekandex Bookstore",
+        narration: input.narration.slice(0, 80),
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
+    const body = (await res.json().catch(() => null)) as TransferBody | null;
+    if (!body) return { state: "processing", message: `Nomba answered ${res.status} with no details` };
+    if (res.status >= 500) return { state: "processing", message: body.description || `Nomba error ${res.status}` };
+    if (!res.ok) return { state: "failed", message: body.description || body.message || `Nomba refused (${res.status})` };
+    return transferState(body);
+  } catch (error) {
+    return { state: "processing", message: `No answer from Nomba: ${(error as Error).message}` };
+  }
+}
+
+/** Status of an earlier transfer, by our reference. */
+export async function checkTransfer(reference: string): Promise<TransferOutcome> {
+  try {
+    const body = await nombaFetch<unknown>(
+      `transactions/accounts/single?${new URLSearchParams({ merchantTxRef: reference })}`,
+      { method: "GET" },
+    );
+    const record = accountRecords(body)[0];
+    if (!record) return { state: "processing", message: "Not found at Nomba yet" };
+    const status = (record.status ?? "").trim().toUpperCase();
+    if (ACCOUNT_TX_PAID.includes(status)) return { state: "paid" };
+    if (looksFailed(status) || status === "REFUND" || status === "REVERSED") return { state: "failed", message: status };
+    return { state: "processing", message: status || "Pending at Nomba" };
+  } catch (error) {
+    return { state: "processing", message: (error as Error).message };
+  }
+}

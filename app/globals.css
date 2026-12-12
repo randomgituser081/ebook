@@ -537,3 +537,32 @@ html {
   outline: 2px solid var(--academy-discount);
   outline-offset: 3px;
 }
+
+/* ---------------------------------------------------------------------------
+   Reader: books are for reading on screen only — no printing, no long-press save.
+--------------------------------------------------------------------------- */
+.reader-root canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+@media print {
+  .reader-root { display: none !important; }
+  body::after {
+    content: "Printing isn't available for books in the Maekandex reader.";
+    display: block;
+    padding: 2rem;
+    font: 16px Arial, sans-serif;
+  }
+}
+
+/* Gentle entrance for dashboard content */
+@keyframes dash-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.dash-in {
+  animation: dash-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-in { animation: none; }
+}

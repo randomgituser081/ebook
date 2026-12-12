@@ -1,6 +1,6 @@
 import { isAdmin } from "@/lib/adminAuth";
 import { listBooks } from "@/lib/books";
-import { listOrders } from "@/lib/orders";
+import { listSales } from "@/lib/orders";
 
 export const runtime = "nodejs";
 
@@ -14,20 +14,23 @@ function cell(value: string | number): string {
 export async function GET() {
   if (!(await isAdmin())) return new Response("Not signed in", { status: 401 });
 
-  const [orders, books] = await Promise.all([listOrders(), listBooks()]);
-  const titles = new Map(books.map((b) => [b.id, b.title]));
+  const [sales, books] = await Promise.all([listSales(), listBooks()]);
+  const byId = new Map(books.map((b) => [b.id, b]));
 
-  const rows = [["Date", "Reference", "Book", "Buyer", "Email", "Amount (NGN)", "Emailed", "Downloads"]];
-  for (const o of orders.filter((o) => o.paidAt)) {
+  const rows = [["Date", "Reference", "Book", "Author", "Buyer", "Email", "Amount (NGN)", "Author share (NGN)", "Maekandex share (NGN)", "Commission %"]];
+  for (const o of sales) {
+    const book = byId.get(o.bookId ?? "");
     rows.push([
       new Date(o.paidAt!).toISOString(),
       o.ref,
-      titles.get(o.bookId ?? "") ?? o.bookTitle ?? o.bookId ?? "",
+      book?.title ?? o.bookTitle ?? o.bookId ?? "",
+      book?.author ?? "",
       o.name ?? "",
       o.email ?? "",
       String(o.amountNaira ?? ""),
-      o.emailedAt ? "yes" : "no",
-      String(o.downloads),
+      String(o.authorShareNaira),
+      String(o.platformShareNaira),
+      o.commissionBps === undefined ? "" : String(o.commissionBps / 100),
     ]);
   }
 

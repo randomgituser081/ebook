@@ -86,7 +86,7 @@ export function DeleteBookButton({
                   This book has been bought <strong>{sold} time{sold > 1 ? "s" : ""}</strong>. If you delete it:
                 </p>
                 <ul className="list-disc space-y-1 pl-5">
-                  <li>those buyers&apos; download links and &ldquo;Find my purchase&rdquo; stop working for it;</li>
+                  <li>those buyers lose the book from their library;</li>
                   <li>the sales stay in your records, with the book&apos;s name.</li>
                 </ul>
                 <p>If you only want it off the shop, <strong>unpublish it</strong> instead (Edit → untick Published).</p>

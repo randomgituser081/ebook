@@ -72,6 +72,153 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
       ALTER TABLE orders ADD COLUMN book_title text;
     `,
   },
+  {
+    id: "004_marketplace",
+    sql: `
+      -- Everyone who signs in (readers, authors, admins). Sign-in is by a code emailed to them.
+      CREATE TABLE users (
+        id            text PRIMARY KEY,
+        email         text NOT NULL,
+        name          text NOT NULL DEFAULT '',
+        phone         text NOT NULL DEFAULT '',
+        is_admin      boolean NOT NULL DEFAULT false,
+        created_at    bigint NOT NULL,
+        last_login_at bigint
+      );
+      CREATE UNIQUE INDEX users_email_idx ON users (lower(email));
+
+      CREATE TABLE login_codes (
+        email      text PRIMARY KEY,
+        code_hash  text NOT NULL,
+        expires_at bigint NOT NULL,
+        attempts   integer NOT NULL DEFAULT 0,
+        created_at bigint NOT NULL
+      );
+
+      CREATE TABLE sessions (
+        token_hash text PRIMARY KEY,
+        user_id    text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at bigint NOT NULL,
+        expires_at bigint NOT NULL,
+        user_agent text NOT NULL DEFAULT ''
+      );
+      CREATE INDEX sessions_user_idx ON sessions (user_id);
+
+      -- One row per author. status: draft → pending → approved | rejected | suspended.
+      CREATE TABLE author_profiles (
+        user_id           text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        slug              text NOT NULL UNIQUE,
+        pen_name          text NOT NULL DEFAULT '',
+        legal_name        text NOT NULL DEFAULT '',
+        bio               text NOT NULL DEFAULT '',
+        phone             text NOT NULL DEFAULT '',
+        status            text NOT NULL DEFAULT 'draft',
+        review_note       text NOT NULL DEFAULT '',
+        reviewed_at       bigint,
+        reviewed_by       text,
+        submitted_at      bigint,
+        -- identity (checked by hand by an admin)
+        id_type           text,
+        id_number         text,
+        id_uploaded_at    bigint,
+        -- payout account (name confirmed with the bank through Nomba)
+        bank_code         text,
+        bank_name         text,
+        account_number    text,
+        account_name      text,
+        bank_updated_at   bigint,
+        -- copyright indemnity
+        agreement_version text,
+        agreement_name    text,
+        agreement_at      bigint,
+        agreement_ip      text,
+        agreement_ua      text,
+        -- money
+        commission_bps    integer,
+        payouts_paused    boolean NOT NULL DEFAULT false,
+        created_at        bigint NOT NULL,
+        updated_at        bigint NOT NULL
+      );
+
+      -- ID documents live apart so listing authors never loads them.
+      CREATE TABLE author_documents (
+        user_id    text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        front      bytea,
+        front_type text,
+        back       bytea,
+        back_type  text
+      );
+
+      -- Books: an owner (null = Maekandex's own book) and a review status.
+      ALTER TABLE books ADD COLUMN author_id text REFERENCES users(id) ON DELETE SET NULL;
+      ALTER TABLE books ADD COLUMN status text NOT NULL DEFAULT 'approved';
+      ALTER TABLE books ADD COLUMN review_note text NOT NULL DEFAULT '';
+      ALTER TABLE books ADD COLUMN category text NOT NULL DEFAULT '';
+      ALTER TABLE books ADD COLUMN sample_pages integer;
+      ALTER TABLE books ADD COLUMN submitted_at bigint;
+      ALTER TABLE book_files ADD COLUMN sample bytea;
+      CREATE INDEX books_author_idx ON books (author_id);
+
+      -- Orders: who bought, and how the money splits (fixed at the moment of sale).
+      ALTER TABLE orders ADD COLUMN user_id text;
+      ALTER TABLE orders ADD COLUMN author_id text;
+      ALTER TABLE orders ADD COLUMN commission_bps integer;
+      ALTER TABLE orders ADD COLUMN author_share_naira integer NOT NULL DEFAULT 0;
+      ALTER TABLE orders ADD COLUMN platform_share_naira integer NOT NULL DEFAULT 0;
+      CREATE INDEX orders_user_idx ON orders (user_id) WHERE paid_at IS NOT NULL;
+      CREATE INDEX orders_author_idx ON orders (author_id) WHERE paid_at IS NOT NULL;
+      -- Sales made before the marketplace were all Maekandex's own.
+      UPDATE orders SET platform_share_naira = COALESCE(amount_naira, 0) WHERE paid_at IS NOT NULL;
+
+      -- Money sent to authors. status: processing → paid | failed.
+      CREATE TABLE payouts (
+        id             text PRIMARY KEY,
+        author_id      text NOT NULL REFERENCES users(id),
+        amount_naira   integer NOT NULL CHECK (amount_naira > 0),
+        status         text NOT NULL,
+        bank_name      text NOT NULL DEFAULT '',
+        account_number text NOT NULL DEFAULT '',
+        account_name   text NOT NULL DEFAULT '',
+        reference      text NOT NULL UNIQUE,
+        failure        text NOT NULL DEFAULT '',
+        trigger        text NOT NULL DEFAULT 'auto',
+        created_at     bigint NOT NULL,
+        updated_at     bigint NOT NULL,
+        paid_at        bigint
+      );
+      CREATE INDEX payouts_author_idx ON payouts (author_id, created_at DESC);
+
+      CREATE TABLE reviews (
+        book_id    text NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        user_id    text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        rating     integer NOT NULL CHECK (rating BETWEEN 1 AND 5),
+        body       text NOT NULL DEFAULT '',
+        hidden     boolean NOT NULL DEFAULT false,
+        created_at bigint NOT NULL,
+        updated_at bigint NOT NULL,
+        PRIMARY KEY (book_id, user_id)
+      );
+
+      CREATE TABLE reading_progress (
+        user_id    text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        book_id    text NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        page       integer NOT NULL,
+        pages      integer NOT NULL,
+        updated_at bigint NOT NULL,
+        PRIMARY KEY (user_id, book_id)
+      );
+
+      CREATE TABLE wishlist (
+        user_id    text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        book_id    text NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        created_at bigint NOT NULL,
+        PRIMARY KEY (user_id, book_id)
+      );
+
+      -- Small shared settings (e.g. when payouts last ran), safe across restarts and servers.
+      CREATE TABLE app_state (key text PRIMARY KEY, value text NOT NULL);
+    `,
+  },
 ];
 
 function createPool(): Pool {

@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.join(__dirname),
   },
+  async redirects() {
+    // Old 'find my purchase' page: purchases now live in the signed-in reader's library.
+    return [{ source: '/my-books', destination: '/library', permanent: false }]
+  },
   async headers() {
     return [
       // Files in /public are otherwise sent with max-age=0, so browsers re-check them on every visit.

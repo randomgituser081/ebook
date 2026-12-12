@@ -5,7 +5,7 @@ import {
   webhookOrderReference,
   type WebhookBody,
 } from "@/lib/nomba";
-import { isEbookReference, settleOrder, siteUrlFrom } from "@/lib/ebookOrders";
+import { isEbookReference, settleOrder } from "@/lib/ebookOrders";
 
 export const runtime = "nodejs";
 
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   const trusted = isSuccess && verifyWebhookSignature(body, req.headers);
 
   try {
-    await settleOrder(ref, siteUrlFrom(req), { trusted, emailHint: webhookCustomerEmail(body) });
+    await settleOrder(ref, { trusted, emailHint: webhookCustomerEmail(body) });
   } catch (error) {
     console.error(`[ebook webhook] settle failed ref=${ref}:`, error);
   }

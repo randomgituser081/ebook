@@ -1,9 +1,11 @@
-import { ArrowDown, ArrowRight, Download, Mail, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowDown, ArrowRight, BadgeCheck, Banknote, BookOpen, Library, PenLine, ShieldCheck, Smartphone } from "lucide-react";
 import { Magnetic, Reveal } from "@/component/motion";
 import { Rise, TextReveal } from "@/component/TextReveal";
 import { SiteFooter } from "@/component/SiteFooter";
 import { SiteHeader } from "@/component/SiteHeader";
-import { BookGrid, HeroBooks, HowItWorks, Spotlight, Ticker } from "@/component/store/Sections";
+import { HeroBooks, HowItWorks, Spotlight, Ticker } from "@/component/store/Sections";
+import { BookBrowser } from "@/component/store/BookBrowser";
 import { listBooks } from "@/lib/books";
 
 export const dynamic = "force-dynamic";
@@ -29,14 +31,14 @@ export default async function BookstorePage() {
               </span>
             </Rise>
             <TextReveal
-              text="Ebooks, delivered straight to your inbox."
+              text="Great books by African authors. Read them anywhere."
               className="mt-6 text-[2.6rem] font-black leading-[1.02] tracking-tight text-white sm:text-6xl lg:text-7xl"
               delay={0.15}
             />
             <Rise delay={0.55} y={16}>
               <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-white/70 sm:text-xl lg:mx-0">
-                Practical books from the Maekandex team. Pay securely in Naira and start reading the moment your payment is
-                confirmed.
+                Pay securely in Naira and start reading in seconds — on your phone, tablet or laptop. Your library follows you
+                everywhere.
               </p>
             </Rise>
             <Rise delay={0.7} y={16}>
@@ -57,8 +59,8 @@ export default async function BookstorePage() {
             <Rise delay={0.85} y={10}>
               <div className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm text-white/60 lg:justify-start">
                 <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-academy-discount" /> Secured by Nomba</span>
-                <span className="flex items-center gap-2"><Mail className="size-4 text-academy-discount" /> Sent to your email</span>
-                <span className="flex items-center gap-2"><Download className="size-4 text-academy-discount" /> Instant PDF</span>
+                <span className="flex items-center gap-2"><BookOpen className="size-4 text-academy-discount" /> Read instantly</span>
+                <span className="flex items-center gap-2"><Smartphone className="size-4 text-academy-discount" /> Any device</span>
               </div>
             </Rise>
           </div>
@@ -93,11 +95,51 @@ export default async function BookstorePage() {
         ) : books.length === 1 ? (
           <Spotlight book={books[0]} />
         ) : (
-          <BookGrid books={books} />
+          <BookBrowser books={books} />
         )}
       </section>
 
       <HowItWorks />
+
+      {/* ---------- For authors ---------- */}
+      <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-6 sm:pb-28">
+        <Reveal>
+          <div className="grid items-center gap-10 overflow-hidden rounded-[2rem] bg-white p-7 ring-1 ring-black/5 sm:p-12 lg:grid-cols-[1.1fr_0.9fr]">
+            <div>
+              <p className="text-sm font-bold uppercase tracking-[0.25em] text-brand">For authors</p>
+              <h2 className="mt-3 text-3xl font-black leading-tight text-heading-deep sm:text-5xl">Written a book? Sell it here and keep 80%.</h2>
+              <p className="mt-4 max-w-xl text-lg text-gray-600">
+                Upload your PDF, set your price, and we handle payments, a protected reader and your readers&apos; library. Your
+                earnings go straight to your bank account, automatically.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link href="/sell" className="inline-flex items-center gap-2 rounded-full bg-heading-deep px-7 py-4 font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#8e427d]">
+                  Start publishing <ArrowRight className="size-5" />
+                </Link>
+                <Link href="/author" className="inline-flex items-center gap-2 rounded-full border border-glass px-6 py-4 font-semibold text-heading-deep hover:bg-glass-soft">
+                  Author sign in
+                </Link>
+              </div>
+            </div>
+            <ul className="grid gap-3">
+              {[
+                { icon: PenLine, title: "Publish in minutes", text: "PDF + cover + price. We count pages and make a free sample." },
+                { icon: BadgeCheck, title: "Verified authors", text: "A quick ID check keeps the store safe for everyone." },
+                { icon: Banknote, title: "Paid to your bank", text: "80% of every sale, sent automatically through Nomba." },
+                { icon: Library, title: "Protected reading", text: "Books are read in our reader — no easy copying or sharing." },
+              ].map(({ icon: Icon, title, text }) => (
+                <li key={title} className="flex gap-4 rounded-2xl bg-[color:var(--surface)] p-4">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-heading-deep text-white"><Icon className="size-5" /></span>
+                  <span>
+                    <span className="block font-bold text-heading-deep">{title}</span>
+                    <span className="text-sm text-gray-600">{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Reveal>
+      </section>
 
       {/* ---------- Closing CTA ---------- */}
       {books.length > 0 && (
@@ -108,7 +150,7 @@ export default async function BookstorePage() {
               <div className="animate-orb-b absolute -bottom-24 -right-10 h-72 w-72 rounded-full bg-academy-discount/25 blur-3xl" />
               <h2 className="relative text-3xl font-black text-white sm:text-5xl">Your next read is one click away</h2>
               <p className="relative mx-auto mt-4 max-w-xl text-lg text-white/70">
-                Instant download, a copy in your inbox, and nothing to install.
+                Read in seconds, pick up where you left off, and nothing to install.
               </p>
               <div className="relative mt-8 flex justify-center">
                 <Magnetic>

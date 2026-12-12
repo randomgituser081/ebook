@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, Clock, Download, Mail } from "lucide-react";
+import { AlertCircle, BookOpen, Clock, Library, Mail } from "lucide-react";
 import { BookLoader } from "@/component/BookLoader";
 import { SuccessBurst } from "@/component/SuccessBurst";
 
@@ -28,7 +28,7 @@ function ThankYouContent() {
   // Development only: /thank-you?preview=paid|pending|checking|invalid shows that state.
   const preview = process.env.NODE_ENV !== "production" ? (searchParams.get("preview") as Status | null) : null;
   const [status, setStatus] = useState<Status>(preview ?? (ref ? "checking" : "invalid"));
-  const [downloadUrl, setDownloadUrl] = useState(preview ? "#" : "");
+  const [readUrl, setReadUrl] = useState(preview ? "#" : "");
   const [emailedTo, setEmailedTo] = useState<string | null>(null);
   const [bookTitle, setBookTitle] = useState(preview ? "Test Book" : "");
   const [attempt, setAttempt] = useState(0);
@@ -43,8 +43,8 @@ function ThankYouContent() {
           const res = await fetch(`/api/ebook/verify?ref=${encodeURIComponent(ref)}`, { cache: "no-store" });
           const data = await res.json().catch(() => null);
           if (cancelled) return;
-          if (data?.status === "paid" && data.downloadUrl) {
-            setDownloadUrl(data.downloadUrl);
+          if (data?.status === "paid" && data.readUrl) {
+            setReadUrl(data.readUrl);
             setEmailedTo(data.emailedTo ?? null);
             setBookTitle(data.bookTitle ?? "");
             try {
@@ -85,23 +85,25 @@ function ThankYouContent() {
           <h1 className="mt-6 text-3xl font-black text-heading-deep">Payment confirmed!</h1>
           <p className="mt-3 text-base text-gray-600">
             Thank you for buying {bookTitle ? <span className="font-semibold">{bookTitle}</span> : "your book"}. Your
-            copy is ready.
+            book is in your library.
           </p>
-          <a
-            href={downloadUrl}
+          <Link
+            href={readUrl}
             className="group mt-8 inline-flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-heading-deep text-base font-bold text-white shadow-lg shadow-heading-deep/30 transition hover:-translate-y-0.5 hover:bg-[#8e427d]"
           >
-            <Download className="size-5 transition-transform group-hover:translate-y-0.5" /> Download your ebook (PDF)
-          </a>
+            <BookOpen className="size-5" /> Start reading
+          </Link>
+          <Link href="/library" className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-glass font-semibold text-heading-deep hover:bg-glass-soft">
+            <Library className="size-4" /> Go to my library
+          </Link>
           {emailedTo && (
             <p className="mt-5 flex items-start gap-2.5 rounded-xl bg-glass-soft p-3.5 text-left text-sm text-gray-700">
               <Mail className="mt-0.5 size-4 shrink-0 text-brand" />
-              <span>We&apos;ve also emailed your download link to <span className="font-semibold">{emailedTo}</span>. Check
-              your spam folder if you don&apos;t see it.</span>
+              <span>We&apos;ve also emailed a “Start reading” link to <span className="font-semibold">{emailedTo}</span>. Sign in with that email on any device to read.</span>
             </p>
           )}
           <p className="mt-4 text-xs text-gray-500">
-            Your link works for 7 days. Reference: <span className="font-mono">{ref}</span>
+            Reference: <span className="font-mono">{ref}</span>
           </p>
           <Link href="/" className="mt-6 inline-block text-sm font-semibold text-brand hover:underline">
             Browse more books
@@ -124,8 +126,8 @@ function ThankYouContent() {
           <Clock className="mx-auto size-14 text-academy-discount" />
           <h1 className="mt-5 text-2xl font-black text-heading-deep">We haven&apos;t received your payment yet</h1>
           <p className="mt-3 text-base text-gray-600">
-            If you completed payment, there&apos;s nothing else you need to do: we keep checking, and your download
-            link will be emailed to you as soon as the payment is confirmed. You can also check again below, or contact
+            If you completed payment, there&apos;s nothing else you need to do: we keep checking, and the book will appear
+            in your library (and we&apos;ll email you) as soon as the payment is confirmed. You can also check again below, or contact
             us with your reference: <span className="font-mono text-sm">{ref}</span>
           </p>
           <div className="mt-8 flex flex-col gap-3">
@@ -136,8 +138,8 @@ function ThankYouContent() {
             >
               Check again
             </button>
-            <Link href="/my-books" className="text-sm font-semibold text-brand hover:underline">
-              Already paid before? Get your link by email
+            <Link href="/library" className="text-sm font-semibold text-brand hover:underline">
+              Open my library
             </Link>
             <Link href="/" className="text-sm font-semibold text-gray-500 hover:underline">
               Didn&apos;t pay? Back to the bookstore
@@ -154,10 +156,10 @@ function ThankYouContent() {
             This link is missing a valid payment reference. If you&apos;ve been charged, contact us and we&apos;ll help.
           </p>
           <Link
-            href="/my-books"
+            href="/library"
             className="mt-8 inline-flex h-12 w-full items-center justify-center rounded-2xl bg-heading-deep font-bold text-white"
           >
-            Get my download link by email
+            Open my library
           </Link>
           <Link href="/" className="mt-4 inline-block text-sm font-semibold text-brand hover:underline">
             Back to the bookstore

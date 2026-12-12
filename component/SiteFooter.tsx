@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { CreditCard, Landmark, LifeBuoy, Mail, Smartphone } from "lucide-react";
+import { CreditCard, Landmark, Library, Mail, PenLine, Shield, Smartphone } from "lucide-react";
 
 export function SiteFooter() {
   return (
@@ -13,7 +13,7 @@ export function SiteFooter() {
               <span className="border-l border-white/25 pl-3 text-sm font-bold uppercase tracking-[0.25em] text-white">Bookstore</span>
             </Link>
             <p className="mt-4 text-sm leading-relaxed">
-              Ebooks from Maekandex Communications Limited — paid securely in Naira and delivered straight to your inbox.
+              Books by African authors, published with Maekandex Communications Limited. Pay in Naira and start reading in seconds, on any device.
             </p>
           </div>
 
@@ -34,6 +34,24 @@ export function SiteFooter() {
           </div>
 
           <div>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/40">Your dashboards</p>
+            <ul className="mt-4 space-y-3 text-sm font-semibold">
+              {[
+                { href: "/library", label: "My library", icon: Library },
+                { href: "/author", label: "Author studio", icon: PenLine },
+                { href: "/sell", label: "Publish your book", icon: PenLine },
+                { href: "/admin", label: "Admin portal", icon: Shield },
+              ].map(({ href, label, icon: Icon }) => (
+                <li key={href}>
+                  <Link href={href} className="flex items-center gap-2 text-white transition hover:text-academy-discount">
+                    <Icon className="size-4 text-white/40" /> {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/40">Need help?</p>
             <a
               href="https://maekandex.com/contact-us"
@@ -41,17 +59,11 @@ export function SiteFooter() {
             >
               <Mail className="size-4" /> Contact Maekandex
             </a>
-            <Link
-              href="/my-books"
-              className="mt-3 flex items-center gap-2 text-sm font-semibold text-white transition hover:text-academy-discount"
-            >
-              <LifeBuoy className="size-4" /> Lost your download? Find my purchase
-            </Link>
           </div>
         </div>
 
         <div className="mt-12 flex flex-col gap-2 border-t border-white/10 pt-6 text-xs text-white/40 sm:flex-row sm:justify-between">
-          <span>© {new Date().getFullYear()} Maekandex Communications Limited</span>
+          <span>© {new Date().getFullYear()} Maekandex Communications Limited · <Link href="/legal/author-agreement" className="hover:text-white">Author agreement</Link></span>
           <a href="https://maekandex.com" className="hover:text-white">maekandex.com</a>
         </div>
       </div>
