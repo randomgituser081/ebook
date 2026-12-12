@@ -44,7 +44,7 @@ export default async function AuthorBooksPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-lg font-black text-heading-deep">{b.title}</p>
+                      <p className="truncate font-display text-xl font-semibold text-heading-deep">{b.title}</p>
                       <Pill tone={STATUS_TONE[b.status]}>{BOOK_STATUS_LABEL[b.status]}</Pill>
                       {b.status === "approved" && <Pill tone={isOnSale(b) ? "plum" : "gray"}>{isOnSale(b) ? "On sale" : "Off sale"}</Pill>}
                     </div>

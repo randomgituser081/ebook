@@ -36,7 +36,7 @@ export function PasswordForm() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[color:var(--surface)] px-4">
       <form onSubmit={submit} className="w-full max-w-sm rounded-3xl bg-white p-8 shadow-xl">
-        <h1 className="text-2xl font-black text-heading-deep">Bookstore admin</h1>
+        <h1 className="font-display text-3xl font-semibold text-heading-deep">Bookstore admin</h1>
         <p className="mt-1 text-sm text-gray-500">Emergency sign-in with the shared admin password. Normally, sign in with your admin email.</p>
 
         <label htmlFor="admin-password" className="mt-6 block text-sm font-semibold text-heading-deep">

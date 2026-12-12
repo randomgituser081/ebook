@@ -21,7 +21,22 @@ export function Label({ htmlFor, children, hint }: { htmlFor: string; children: 
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-3xl border border-black/5 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-7 ${className}`}>{children}</div>;
+  return (
+    <div className={`rounded-[1.75rem] border border-black/[0.04] bg-white p-6 shadow-[0_24px_50px_-34px_rgba(91,42,74,0.35)] sm:p-7 ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Concentric quarter-arcs tucked into a corner — the store's ornament, used on cards. */
+export function CornerArcs({ color = "currentColor", className = "" }: { color?: string; className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 100 100" className={`pointer-events-none absolute -right-10 -top-10 size-36 ${className}`}>
+      {[46, 36, 26, 16].map((r) => (
+        <circle key={r} cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth="0.7" />
+      ))}
+    </svg>
+  );
 }
 
 export function StatCard({
@@ -38,22 +53,25 @@ export function StatCard({
   tone?: "plain" | "dark" | "gold";
 }) {
   const tones = {
-    plain: "bg-white text-heading-deep border border-black/5",
-    dark: "grain relative overflow-hidden bg-[#2a1222] text-white",
-    gold: "bg-academy-discount text-academy-discount-fg",
+    plain: "bg-white text-heading-deep border border-black/[0.04] shadow-[0_24px_50px_-34px_rgba(91,42,74,0.35)]",
+    dark: "grain bg-gradient-to-br from-[#2a1222] via-[#3b1d30] to-[#5b2a4a] text-white shadow-[0_30px_60px_-30px_rgba(59,29,48,0.8)]",
+    gold: "bg-gradient-to-br from-[#f2c06d] to-academy-discount text-academy-discount-fg shadow-[0_30px_60px_-30px_rgba(232,163,61,0.7)]",
   };
+  const arc = { plain: "rgba(161,79,91,0.14)", dark: "rgba(232,163,61,0.35)", gold: "rgba(59,29,48,0.18)" }[tone];
   return (
-    <div className={`rounded-3xl p-5 sm:p-6 ${tones[tone]}`}>
+    <div className={`relative isolate overflow-hidden rounded-[1.75rem] p-5 sm:p-6 ${tone === "plain" ? "" : "rounded-tr-[3.5rem]"} ${tones[tone]}`}>
+      <CornerArcs color={arc} />
+      {tone === "dark" && <div aria-hidden className="blob-morph absolute -bottom-16 -left-10 -z-10 size-40 bg-brand-magenta/40 blur-2xl" />}
       <div className="flex items-center justify-between gap-3">
-        <p className={`text-sm font-semibold ${tone === "plain" ? "text-gray-500" : "opacity-75"}`}>{label}</p>
+        <p className={`text-[11px] font-bold uppercase tracking-[0.18em] ${tone === "plain" ? "text-gray-400" : "opacity-70"}`}>{label}</p>
         {Icon && (
-          <span className={`flex size-9 items-center justify-center rounded-xl ${tone === "plain" ? "bg-glass-soft text-brand" : "bg-white/15"}`}>
+          <span className={`blob-morph flex size-10 items-center justify-center ${tone === "plain" ? "bg-glass-soft text-brand" : "bg-white/15"}`}>
             <Icon className="size-4.5" />
           </span>
         )}
       </div>
-      <p className="mt-3 text-3xl font-black tracking-tight sm:text-[2rem]">{value}</p>
-      {hint && <p className={`mt-1 text-xs ${tone === "plain" ? "text-gray-500" : "opacity-70"}`}>{hint}</p>}
+      <p className="mt-3 font-display text-[2.1rem] font-semibold leading-none tracking-tight sm:text-[2.4rem]">{value}</p>
+      {hint && <p className={`mt-2 text-xs leading-relaxed ${tone === "plain" ? "text-gray-500" : "opacity-75"}`}>{hint}</p>}
     </div>
   );
 }
@@ -100,11 +118,12 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-dashed border-heading-deep/15 bg-white px-6 py-14 text-center">
-      <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-glass-soft text-brand">
-        <Icon className="size-6" />
+    <div className="relative overflow-hidden rounded-[1.75rem] border border-dashed border-heading-deep/15 bg-white px-6 py-14 text-center">
+      <CornerArcs color="rgba(161,79,91,0.12)" />
+      <span className="blob-morph mx-auto flex size-16 items-center justify-center bg-glass-soft text-brand">
+        <Icon className="size-7" />
       </span>
-      <p className="mt-4 text-lg font-bold text-heading-deep">{title}</p>
+      <p className="mt-5 font-display text-2xl font-semibold text-heading-deep">{title}</p>
       {text && <p className="mx-auto mt-1.5 max-w-md text-sm text-gray-500">{text}</p>}
       {action && <div className="mt-6 flex justify-center">{action}</div>}
     </div>
@@ -115,7 +134,7 @@ export function PageTitle({ title, text, action }: { title: string; text?: React
   return (
     <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-3xl font-black tracking-tight text-heading-deep sm:text-4xl">{title}</h1>
+        <h1 className="font-display text-4xl font-semibold leading-[1.02] tracking-tight text-heading-deep sm:text-5xl">{title}</h1>
         {text && <p className="mt-1.5 max-w-2xl text-gray-500">{text}</p>}
       </div>
       {action}
@@ -125,9 +144,9 @@ export function PageTitle({ title, text, action }: { title: string; text?: React
 
 export function Table({ head, children, minWidth = 640 }: { head: string[]; children: ReactNode; minWidth?: number }) {
   return (
-    <div className="overflow-x-auto rounded-3xl border border-black/5 bg-white">
+    <div className="overflow-x-auto rounded-[1.75rem] border border-black/[0.04] bg-white shadow-[0_24px_50px_-34px_rgba(91,42,74,0.35)]">
       <table className="w-full text-left text-sm" style={{ minWidth }}>
-        <thead className="border-b border-black/5 bg-[color:var(--surface)] text-xs uppercase tracking-wider text-gray-500">
+        <thead className="border-b border-dashed border-heading-deep/10 text-[11px] uppercase tracking-[0.16em] text-gray-400">
           <tr>
             {head.map((h, i) => (
               <th key={`${h}-${i}`} className="px-5 py-3.5 font-bold">
@@ -151,7 +170,7 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "
     error: "border-red-200 bg-red-50 text-red-700",
     success: "border-emerald-200 bg-emerald-50 text-emerald-800",
   };
-  return <div className={`rounded-2xl border p-4 text-sm leading-relaxed ${tones[tone]}`}>{children}</div>;
+  return <div className={`rounded-[1.25rem] border p-4 text-sm leading-relaxed ${tones[tone]}`}>{children}</div>;
 }
 
 export const dateTime = new Intl.DateTimeFormat("en-NG", {

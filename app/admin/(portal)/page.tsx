@@ -75,7 +75,7 @@ export default async function AdminOverview() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section>
-          <h2 className="mb-4 text-xl font-black text-heading-deep">Best sellers</h2>
+          <h2 className="mb-4 font-display text-2xl font-semibold text-heading-deep">Best sellers</h2>
           <Table head={["Book", "Copies", "Sales"]} minWidth={360}>
             {best.length === 0 && <tr><td colSpan={3} className="text-center text-gray-500">No sales yet.</td></tr>}
             {best.map(([id, s]) => (
@@ -89,7 +89,7 @@ export default async function AdminOverview() {
         </section>
         <section>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-black text-heading-deep">Latest sales</h2>
+            <h2 className="font-display text-2xl font-semibold text-heading-deep">Latest sales</h2>
             <Link href="/admin/sales" className="text-sm font-semibold text-brand hover:underline">All sales</Link>
           </div>
           <Table head={["When", "Book", "Amount"]} minWidth={360}>

@@ -109,7 +109,7 @@ export default async function AuthorHome() {
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <section>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-black text-heading-deep">Your books</h2>
+            <h2 className="font-display text-2xl font-semibold text-heading-deep">Your books</h2>
             <Link href="/author/books" className="text-sm font-semibold text-brand hover:underline">All books</Link>
           </div>
           {top.length === 0 ? (
@@ -138,7 +138,7 @@ export default async function AuthorHome() {
         </section>
         <section>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-black text-heading-deep">Latest sales</h2>
+            <h2 className="font-display text-2xl font-semibold text-heading-deep">Latest sales</h2>
             <Link href="/author/sales" className="text-sm font-semibold text-brand hover:underline">All sales</Link>
           </div>
           {sales.length === 0 ? (

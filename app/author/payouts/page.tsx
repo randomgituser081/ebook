@@ -22,7 +22,7 @@ export default async function AuthorPayoutsPage() {
         <div className="grain relative overflow-hidden rounded-3xl bg-[#2a1222] p-6 text-white lg:col-span-1">
           <div className="animate-orb-a absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand-magenta/40 blur-3xl" />
           <p className="relative flex items-center gap-2 text-sm font-semibold text-white/70"><Wallet className="size-4" /> Available now</p>
-          <p className="relative mt-3 text-4xl font-black">{formatNaira(balance.available)}</p>
+          <p className="relative mt-3 font-display text-5xl font-semibold tracking-tight">{formatNaira(balance.available)}</p>
           <div className="relative mt-5">
             <WithdrawButton disabled={!canWithdraw} amount={formatNaira(balance.available)} />
             <p className="mt-3 text-xs text-white/60">{blocker ?? (balance.available < MIN_PAYOUT ? `Minimum withdrawal is ${formatNaira(MIN_PAYOUT)}.` : "Sent to your bank in minutes.")}</p>

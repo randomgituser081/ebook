@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, Clock, Library, Sparkles } from "lucide-react";
 import { Book3D } from "@/component/Book3D";
 import { ReviewButton } from "@/component/ReaderActions";
-import { EmptyState, PageTitle, primaryButton } from "@/component/ui";
+import { EmptyState, PageTitle, primaryButton, CornerArcs } from "@/component/ui";
 import { getBook, listBooks, type Book } from "@/lib/books";
 import { formatNaira } from "@/lib/format";
 import { viewerOrLogin } from "@/lib/guards";
@@ -44,15 +44,16 @@ export default async function LibraryPage() {
       {current && (
         <Link
           href={`/read/${current.book.id}`}
-          className="grain group relative mb-10 flex items-center gap-6 overflow-hidden rounded-3xl bg-[#2a1222] p-6 text-white sm:p-8"
+          className="grain group relative isolate mb-12 flex items-center gap-6 overflow-hidden rounded-[2rem] rounded-tr-[6rem] bg-gradient-to-br from-[#2a1222] via-[#3b1d30] to-[#5b2a4a] p-6 text-white shadow-[0_30px_60px_-30px_rgba(59,29,48,0.8)] sm:p-8 sm:pr-14"
         >
-          <div className="animate-orb-a absolute -right-16 -top-20 h-64 w-64 rounded-full bg-brand-magenta/40 blur-3xl" />
+          <div className="animate-orb-a absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-brand-magenta/40 blur-3xl" />
+          <CornerArcs color="rgba(232,163,61,0.3)" className="!-right-6 !-top-6 !size-48" />
           <div className="book3d-scene relative w-20 shrink-0 sm:w-24">
             <Book3D book={current.book} thickness={12} coverWidth={200} style={{ transform: "rotateY(-22deg)" }} />
           </div>
           <div className="relative min-w-0 flex-1">
             <p className="text-xs font-bold uppercase tracking-[0.25em] text-academy-discount">Continue reading</p>
-            <p className="mt-2 truncate text-2xl font-black sm:text-3xl">{current.book.title}</p>
+            <p className="mt-2 truncate font-display text-3xl font-semibold sm:text-4xl">{current.book.title}</p>
             <div className="mt-4 flex items-center gap-3">
               <div className="h-2 max-w-xs flex-1 overflow-hidden rounded-full bg-white/15">
                 <div className="h-full rounded-full bg-academy-discount" style={{ width: `${Math.round((current.item.page! / current.item.pages!) * 100)}%` }} />
@@ -122,7 +123,7 @@ export default async function LibraryPage() {
 
       {suggestions.length > 0 && (
         <section className="mt-14">
-          <h2 className="flex items-center gap-2 text-xl font-black text-heading-deep">
+          <h2 className="flex items-center gap-2 font-display text-2xl font-semibold text-heading-deep">
             <Sparkles className="size-5 text-academy-discount" /> You might like
           </h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-3">

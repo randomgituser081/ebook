@@ -19,7 +19,7 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
     <main className="flex min-h-screen items-center justify-center bg-[color:var(--surface)] px-4">
       <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-xl">
         <ShieldAlert className="mx-auto size-12 text-brand" />
-        <h1 className="mt-4 text-2xl font-black text-heading-deep">This account isn&apos;t an admin</h1>
+        <h1 className="mt-4 font-display text-3xl font-semibold text-heading-deep">This account isn&apos;t an admin</h1>
         <p className="mt-2 text-sm text-gray-600">
           You&apos;re signed in as <b>{viewer.email}</b>. Ask an existing admin to give you access, or sign in with an admin email.
         </p>

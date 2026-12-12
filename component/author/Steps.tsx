@@ -68,7 +68,7 @@ export function StepCard({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-gray-400">Step {n}</p>
-          <p className="text-lg font-black text-heading-deep">{title}</p>
+          <p className="font-display text-xl font-semibold text-heading-deep">{title}</p>
           {!open && summary && <p className="truncate text-sm text-gray-500">{summary}</p>}
         </div>
         {!open && onOpen && <span className="text-sm font-semibold text-brand">{done ? "Edit" : "Start"}</span>}
@@ -369,7 +369,7 @@ export function AgreementForm({
         }}
         className="max-h-80 overflow-y-auto rounded-2xl border border-glass bg-[color:var(--surface)] p-5 text-sm leading-relaxed text-gray-700"
       >
-        <p className="text-base font-black text-heading-deep">{title}</p>
+        <p className="font-display text-lg font-semibold text-heading-deep">{title}</p>
         <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-amber-700">Draft — subject to legal review</p>
         {sections.map((s) => (
           <div key={s.heading} className="mt-4">

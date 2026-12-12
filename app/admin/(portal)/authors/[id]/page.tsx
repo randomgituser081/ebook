@@ -99,7 +99,7 @@ export default async function AdminAuthorDetail({ params }: { params: Promise<{ 
             payoutsPaused={p.payoutsPaused}
           />
           <section>
-            <h2 className="mb-4 text-xl font-black text-heading-deep">Books</h2>
+            <h2 className="mb-4 font-display text-2xl font-semibold text-heading-deep">Books</h2>
             <Table head={["Title", "Status", "Price", ""]} minWidth={520}>
               {books.length === 0 && <tr><td colSpan={4} className="text-center text-gray-500">No books yet.</td></tr>}
               {books.map((b) => (
@@ -114,7 +114,7 @@ export default async function AdminAuthorDetail({ params }: { params: Promise<{ 
           </section>
           {payouts.length > 0 && (
             <section>
-              <h2 className="mb-4 text-xl font-black text-heading-deep">Payouts</h2>
+              <h2 className="mb-4 font-display text-2xl font-semibold text-heading-deep">Payouts</h2>
               <Table head={["Date", "Amount", "Status", "Reference"]} minWidth={520}>
                 {payouts.map((po) => (
                   <tr key={po.id}>

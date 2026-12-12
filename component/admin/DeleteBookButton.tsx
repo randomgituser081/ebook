@@ -77,7 +77,7 @@ export function DeleteBookButton({
             <div className="flex size-12 items-center justify-center rounded-full bg-red-50 text-red-600">
               <TriangleAlert className="size-6" />
             </div>
-            <h2 id={`del-${id}`} className="mt-4 text-xl font-black text-heading-deep">
+            <h2 id={`del-${id}`} className="mt-4 font-display text-2xl font-semibold text-heading-deep">
               Delete &ldquo;{title}&rdquo;?
             </h2>
             {sold > 0 ? (

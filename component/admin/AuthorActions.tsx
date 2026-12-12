@@ -96,7 +96,7 @@ export function AuthorMoney({ authorId, commissionPercent, defaultPercent, payou
 
   return (
     <Card>
-      <p className="text-lg font-black text-heading-deep">Money</p>
+      <p className="font-display text-xl font-semibold text-heading-deep">Money</p>
       <div className="mt-4 grid gap-5 sm:grid-cols-2">
         <div>
           <Label htmlFor="commission" hint={`(empty = default ${defaultPercent}%)`}>Maekandex commission %</Label>
